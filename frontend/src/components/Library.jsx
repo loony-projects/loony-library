@@ -228,12 +228,35 @@ export default function Library() {
             ? (a.author || "").localeCompare(b.author || "")
             : sort === "year"
               ? (b.published_year || 0) - (a.published_year || 0)
-              : a.title.localeCompare(b.title),
+              : a.title.localeCompare(b.title, undefined, { numeric: true }),
       );
   }, [books, query, filters, sort, shelves, reading]);
 
-  const pageCount = filtered ? Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)) : 1;
-  const pageBooks = filtered?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Without a search, the catalogue is shown in its categories - each
+  // subcategory (Bodo › Science, Bodo › Mathematics…) under its own heading,
+  // books filed straight under a top category first - and not paged.
+  const groups = useMemo(() => {
+    if (!filtered || query.trim()) return null;
+    const byKey = new Map();
+    for (const b of filtered) {
+      const top = b.category_parent_name || b.category_name;
+      const sub = b.category_parent_name ? b.category_name : null;
+      const key = b.category_slug || "";
+      if (!byKey.has(key)) byKey.set(key, { key, top, sub, books: [] });
+      byKey.get(key).books.push(b);
+    }
+    return [...byKey.values()].sort(
+      (a, b) =>
+        (!a.top - !b.top) || // uncategorised last
+        (a.top || "").localeCompare(b.top || "") ||
+        (Boolean(a.sub) - Boolean(b.sub)) ||
+        (a.sub || "").localeCompare(b.sub || ""),
+    );
+  }, [filtered, query]);
+  const grouped = groups && groups.length > 1;
+
+  const pageCount = filtered && !grouped ? Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)) : 1;
+  const pageBooks = grouped ? filtered : filtered?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const activeChips = [
     filters.shelf && { key: "shelf", label: { reading: "Reading", favorite: "Favorites", wishlist: "Wishlist" }[filters.shelf] },
@@ -328,18 +351,41 @@ export default function Library() {
             <h2 id="browse-categories" className="mb-5 font-serif text-2xl font-medium tracking-tight">
               Browse by category
             </h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4">
-              {facets.categories.map((c) => (
-                <CategoryCard
-                  key={c.slug}
-                  name={c.name}
-                  books={books.filter((b) => b.category_slug === c.slug || b.category_parent_slug === c.slug)}
-                  onSelect={() => {
-                    setFilters((f) => ({ ...f, category: c.slug }));
-                    catalogRef.current?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                />
-              ))}
+            <div className="grid gap-10">
+              {facets.categories.map((c) => {
+                const pick = (slug) => {
+                  setFilters((f) => ({ ...f, category: slug }));
+                  catalogRef.current?.scrollIntoView({ behavior: "smooth" });
+                };
+                const inTop = books.filter((b) => b.category_slug === c.slug || b.category_parent_slug === c.slug);
+                const direct = inTop.filter((b) => b.category_slug === c.slug);
+                const cards = c.children.length
+                  ? [
+                      ...(direct.length ? [{ slug: c.slug, name: c.name, books: direct }] : []),
+                      ...c.children.map((s) => ({ slug: s.slug, name: s.name, books: inTop.filter((b) => b.category_slug === s.slug) })),
+                    ]
+                  : [{ slug: c.slug, name: c.name, books: inTop }];
+                return (
+                  <div key={c.slug}>
+                    {c.children.length > 0 && (
+                      <div className="mb-4 flex items-baseline justify-between gap-4">
+                        <h3 className="font-serif text-xl font-medium">
+                          {c.name}
+                          <span className="ml-2 text-sm font-normal text-muted-foreground">{plural(inTop.length, "book")}</span>
+                        </h3>
+                        <button type="button" onClick={() => pick(c.slug)} className="text-sm font-medium text-primary hover:underline">
+                          View all
+                        </button>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4">
+                      {cards.map((card) => (
+                        <CategoryCard key={card.slug} name={card.name} books={card.books} onSelect={() => pick(card.slug)} />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
@@ -470,7 +516,22 @@ export default function Library() {
                 )
               ) : (
                 <div key={`${view}-${page}`} className="animate-in fade-in-0 duration-300">
-                  <BookGrid books={pageBooks} view={view} shelves={shelves} reading={reading} />
+                  {grouped ? (
+                    <div className="grid gap-14">
+                      {groups.map((g) => (
+                        <section key={g.key} aria-label={g.sub ? `${g.top}: ${g.sub}` : g.top || "Uncategorised"}>
+                          <h3 className="mb-6 flex items-baseline gap-2 border-b pb-2 font-serif text-xl font-medium">
+                            {g.sub && !filters.category && <span className="text-muted-foreground">{g.top} ›</span>}
+                            <span>{g.sub || g.top || "Uncategorised"}</span>
+                            <span className="ml-auto font-sans text-[13px] font-normal text-muted-foreground">{plural(g.books.length, "book")}</span>
+                          </h3>
+                          <BookGrid books={g.books} view={view} shelves={shelves} reading={reading} />
+                        </section>
+                      ))}
+                    </div>
+                  ) : (
+                    <BookGrid books={pageBooks} view={view} shelves={shelves} reading={reading} />
+                  )}
                 </div>
               )}
 
