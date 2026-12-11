@@ -5,7 +5,7 @@ Express API serving Loony Library's book content out of Postgres — any number 
 ```sh
 npm install
 cp .env.example .env   # DATABASE_URL, PORT, CORS_ORIGIN, loony-auth client settings
-npm run migrate          # applies any migrations/*.sql not yet applied
+npm run migrate          # creates the schema (migrations/schema.sql) on an empty database
 npm start                # http://localhost:4000
 ```
 

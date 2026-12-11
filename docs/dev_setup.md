@@ -17,7 +17,7 @@ that workspace first:
 cd backend
 npm install
 cp .env.example .env   # set DATABASE_URL, plus AUTH_CLIENT_ID / AUTH_SECRET_KEY from loony-auth
-npm run migrate          # includes 004: parser block types + chapter/section roles
+npm run migrate          # creates the schema (migrations/schema.sql) on an empty database
 npm start                # http://localhost:4000
 ```
 
@@ -55,7 +55,7 @@ from the repo root (`./loony help` lists it all):
 ./loony test                # unit tests (or: ./loony test backend ...)
 ./loony e2e                 # browser smoke test (below)
 
-./loony migrate             # apply pending library database migrations
+./loony migrate             # create the library schema on an empty database
 ./loony editor you@example.com
 
 ./loony book dry-run        # the book in UPLOAD_BOOK_PATH: parse, load, reload, organize
@@ -130,8 +130,8 @@ npm test
 
 Or from the repo root: `./loony e2e` (after `./loony install`).
 
-It creates an `e2e` schema in `DATABASE_URL` (from `backend/.env`), runs the
-migrations there, loads the fixture book (`e2e/fixtures/e2e-book`) with
+It makes an `e2e` schema in `DATABASE_URL` (from `backend/.env`), creates the
+library schema there, loads the fixture book (`e2e/fixtures/e2e-book`) with
 book-import, builds the frontend, serves both from the backend on port 4199,
 and drives it in Chromium: library -> book -> chapter -> section (code block
 with copy button) -> search, and library-wide search. The schema is dropped

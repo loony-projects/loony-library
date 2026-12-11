@@ -1,15 +1,11 @@
--- Loony Library database schema, created from scratch.
+-- Loony Library database schema: the whole of it, in this one file.
 --
--- Applied by `npm run migrate` (backend/scripts/migrate.js), which the
--- backend's Docker image also runs on every start. Later schema changes go
--- in new migrations (002-..., 003-...), never edits to this file once a
--- database has applied it.
+-- Applied to an empty database by `npm run migrate` (backend/scripts/
+-- migrate.js, in one transaction), which the backend's Docker image also
+-- runs on every start. A database that already has the schema is left alone.
 --
--- Replaces the old book-import schema.sql + 001-library/002-categories/
--- 003-loony-auth/004-parser-blocks-and-roles chain; a database that applied
--- that chain already has exactly this schema (see migrate.js).
-
-begin;
+-- Every table is written here as it should be: change its `create table`,
+-- don't add `alter table`.
 
 create extension if not exists pgcrypto;
 
@@ -138,6 +134,29 @@ create table symbols (
     created_at  timestamptz not null default now()
 );
 
+-- ---------------------------------------------------------------- import reports
+
+-- What book-import found the last time it loaded each book, for editors'
+-- "Import health" page: the parse's warnings and errors, code that doesn't
+-- parse, images it couldn't find, and (after a reload) what reader data it
+-- moved. One row per book, replaced on every load.
+create table import_reports (
+    book_id         uuid primary key references books(id) on delete cascade,
+    loaded_at       timestamptz not null default now(),
+    mode            text not null check (mode in ('load', 'reload', 'reset')),
+    source_dir      text,
+    -- { chapters, sections, blocks, codeBlocks, glossary, symbols,
+    --   bySeverity: { error, warning, info }, byCode: { "<code>": n } }
+    stats           jsonb not null,
+    -- every warning and error, then code syntax errors (capped): the
+    -- parser's { severity, code, message, file, line, column }
+    diagnostics     jsonb not null default '[]',
+    -- [{ src, file, line }]
+    missing_images  jsonb not null default '[]',
+    -- a reload's restore report (annotations / revisions / reading moved)
+    reader_data     jsonb
+);
+
 -- ---------------------------------------------------------------- people
 
 -- Sign-in is through loony-auth: a user is identified by the loony-auth
@@ -148,7 +167,10 @@ create table users (
     name          text not null,
     role          text not null default 'reader' check (role in ('reader', 'editor')),
     auth_subject  text unique,
-    created_at    timestamptz not null default now()
+    created_at    timestamptz not null default now(),
+    -- An account from before "Sign in with Loony": linked once, on its next
+    -- sign-in, to the Loony account with the same verified email.
+    relink_by_email  boolean not null default false
 );
 
 create table sessions (
@@ -206,5 +228,3 @@ insert into categories (slug, name, parent_id)
     select 'programming-languages', 'Programming Languages', id from categories where slug = 'computer-science';
 insert into categories (slug, name, parent_id)
     select 'bodo-glossary', 'Bodo Glossary', id from categories where slug = 'bodo';
-
-commit;

@@ -1,7 +1,7 @@
 # book-import
 
 Turns a book's markdown source into rows of the Postgres schema defined in
-[backend/migrations/001-schema.sql](../backend/migrations/001-schema.sql). An
+[backend/migrations/schema.sql](../backend/migrations/schema.sql). An
 npm workspace of three packages:
 
 - [packages/organizer](./packages/organizer/) — splits a book's chapter

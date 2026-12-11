@@ -25,7 +25,7 @@
 #                         go to playwright test, e.g. --headed
 #
 # Database and accounts
-#   migrate               Apply pending library database migrations
+#   migrate               Create the library schema on an empty database
 #   editor <email>        Give an account editor access (it must have signed
 #                         in once)
 #   images push [--dry-run]

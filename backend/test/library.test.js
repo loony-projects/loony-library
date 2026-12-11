@@ -21,10 +21,7 @@ test("API integration in isolated schema", async () => {
   try {
     await admin.query(`create schema ${schema}`);
     pool.options.options = `-c search_path=${schema},public`;
-    // The whole schema comes from the migrations (001-schema.sql first).
-    const migrations = new URL("../migrations/", import.meta.url);
-    for (const name of (await fs.readdir(migrations)).sort())
-      await pool.query(await fs.readFile(new URL(name, migrations), "utf8"));
+    await pool.query(await fs.readFile(new URL("../migrations/schema.sql", import.meta.url), "utf8"));
     // Sign-in itself goes through loony-auth; tests create the user and
     // session the OAuth callback would have created.
     async function signIn(email, name) {

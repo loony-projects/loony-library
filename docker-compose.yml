@@ -19,7 +19,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-loony}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     # The schema comes from backend/migrations, applied by the backend on
-    # every start (001-schema.sql creates it on an empty database).
+    # every start (schema.sql creates it on an empty database).
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
