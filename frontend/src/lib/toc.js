@@ -11,3 +11,9 @@ export function sectionsInOrder(toc) {
   for (const c of toc?.chapters || []) walk(c.sections);
   return sections;
 }
+
+// The chapter (from the table of contents) a section belongs to, or null.
+export function chapterOfSection(toc, sectionId) {
+  const section = sectionsInOrder(toc).find((s) => s.id === sectionId);
+  return section ? (toc.chapters.find((c) => c.id === section.chapter_id) ?? null) : null;
+}

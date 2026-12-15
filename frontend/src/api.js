@@ -120,8 +120,12 @@ export const api = {
     }),
   updateSection: (id, markdown) => put(`/api/sections/${id}`, { markdown }),
   deleteSection: (id) => del(`/api/sections/${id}`),
-  search: (slug, q) =>
-    get(`/api/books/${slug}/search?q=${encodeURIComponent(q)}`),
+  // filters: { chapter: chapter slug, kind: "code" | "prose" } - both optional.
+  search: (slug, q, filters = {}) => {
+    const params = new URLSearchParams({ q });
+    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    return get(`/api/books/${slug}/search?${params}`);
+  },
   glossary: (slug) => get(`/api/books/${slug}/glossary`),
   importReport: (slug) => get(`/api/books/${slug}/import-report`),
   symbols: (slug) => get(`/api/books/${slug}/symbols`),

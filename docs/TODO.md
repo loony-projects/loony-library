@@ -130,13 +130,17 @@ need extending.
 - [x] **P1** Replace `ilike '%…%'` over `content::text` (about 65,000
   blocks) with ranked full-text search: `websearch_to_tsquery` + `ts_rank`.
 - [x] **P1** Highlighted snippets with `ts_headline`.
-- [ ] **P2** `pg_trgm` indexes for section titles and code identifiers
-  (`asyncio.gather`, `Arc::clone`, `useEffect`).
-- [ ] **P2** Filters: this book / chapter / category, prose only / code
-  only, language of code.
+- [x] **P2** Section titles count in the in-book search (a title match ranks
+  first). Code identifiers (`asyncio.gather`, `Arc::clone`) already match:
+  the parser keeps them whole, so `pg_trgm` isn't needed for them.
+- [ ] **P3** `pg_trgm` for typo-tolerant title search ("asynchio").
+- [x] **P2** Filters in the book's search: this chapter, text only / code
+  only.
+- [ ] **P3** More filters: category (library search), language of code.
 - [x] **P2** Search-as-you-type with keyboard navigation of results.
 - [x] **P2** Jump to the matched block in the section, highlighted.
-- [ ] **P3** Language-aware stemming per book (`english`, `simple` for Bodo).
+- [x] **P3** Bodo/Devanagari words match as prefixes, so a stem finds its
+  suffixed forms ("मोजां" → "मोजांनि", "मोजांयै"); English keeps stemming.
 - [ ] **P3** Semantic search with embeddings (pgvector), shared with the AI
   features below.
 - [ ] **P3** "Did you mean" and synonyms (JS → JavaScript, k8s → Kubernetes).

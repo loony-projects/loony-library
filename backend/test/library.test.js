@@ -197,7 +197,7 @@ test("API integration in isolated schema", async () => {
       `/sections/${rid}/draft`,
       {
         markdown:
-          '```js title="a.js"\nconst a = 1;\n```\n\n---\n\nNote[^1].\n\n[^1]: Footnote.\n\n## *Formatted* heading',
+          '```js title="a.js"\nconst a = 1;\n```\n\n---\n\nNote[^1] मोजांनि.\n\n[^1]: Footnote.\n\n## *Formatted* heading',
       },
       cookie,
     );
@@ -223,6 +223,19 @@ test("API integration in isolated schema", async () => {
       ],
       ["js", 'title="a.js"', "javascript"],
     );
+    // In-book search: Devanagari words match as prefixes (Bodo suffixes),
+    // and the code / prose and chapter filters narrow the results.
+    const inBook = async (query) =>
+      (await call("GET", `/books/${slug}/search?${query}`)).data.results.map((r) => r.title);
+    assert.deepEqual(await inBook("q=" + encodeURIComponent("मोजां")), ["Rich"]);
+    assert.deepEqual(await inBook("q=const&kind=code"), ["Rich"]);
+    assert.deepEqual(await inBook("q=const&kind=prose"), []);
+    assert.deepEqual(await inBook("q=const&chapter=rich"), ["Rich"]);
+    assert.deepEqual(await inBook("q=const&chapter=no-such-chapter"), []);
+    // A section whose title matches is found by its title alone, but a
+    // search of only stop words matches no titles.
+    assert.ok((await inBook("q=Rich")).includes("Rich"));
+    assert.deepEqual(await inBook("q=the"), []);
     const rc = await signIn("reader@example.com", "Reader");
     assert.equal(
       (await call("POST", `/sections/${sid}/publish`, {}, rc)).status,

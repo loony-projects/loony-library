@@ -136,7 +136,7 @@ function BookSidebar({ book, bookSlug, toc, error, editor, onCreate, tocHandlers
           )}
         </Link>
         <div className="mt-5">
-          <SearchBox onNavigate={onNavigate} />
+          <SearchBox onNavigate={onNavigate} toc={toc} />
         </div>
       </div>
       <div className="mt-4 min-h-0 flex-1 overflow-y-auto px-2.5 pb-6 pt-2 scrollbar-thin">

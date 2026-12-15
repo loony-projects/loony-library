@@ -1,6 +1,7 @@
 import { imageStore } from "./imageStore.js";
 import { imageType } from "./imageType.js";
 import { HEADLINE_OPTIONS, matchedTerms, plainSnippet } from "./searchSnippet.js";
+import { searchQuerySQL, titleMatchSQL } from "./searchQuery.js";
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import multer from "multer";
@@ -102,7 +103,7 @@ r.get(
     // ranks higher. Snippets are plain text - the library page highlights
     // the query itself.
     const { rows } = await pool.query(
-      `with query as (select websearch_to_tsquery('english', $1) q),
+      `with query as (select ${searchQuerySQL("$1")} q),
        visible as (
          select s.id, s.title, s.role, b.slug book_slug, b.title book_title
          from sections s join chapters c on c.id = s.chapter_id join books b on b.id = c.book_id
@@ -115,7 +116,7 @@ r.get(
          order by v.id, rank desc
        ),
        title_hits as (
-         select id from visible where title ilike '%' || $1 || '%'
+         select id from visible cross join query where ${titleMatchSQL("visible.title", "query.q", "$1")}
        )
        select v.id section_id, t.block_id, v.title, v.book_slug, v.book_title,
               (coalesce(t.rank, 0) + case when th.id is not null then 1 else 0 end)

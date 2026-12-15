@@ -1,20 +1,33 @@
 import { useId, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useMatch, useNavigate, useParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "../api";
+import { chapterOfSection } from "@/lib/toc";
 
 // Search inside the book, as you type. Results are a listbox the arrow keys
 // move through (Enter opens one, Escape closes the list); opening a result
 // jumps to the matching passage and highlights the words (state.match, see
-// SectionPage).
-export default function SearchBox({ onNavigate }) {
+// SectionPage). Filters above the results narrow the search to the chapter
+// being read, or to text or code only.
+const KINDS = [
+  { id: null, label: "All" },
+  { id: "prose", label: "Text" },
+  { id: "code", label: "Code" },
+];
+
+export default function SearchBox({ onNavigate, toc }) {
   const { bookSlug } = useParams();
   const [q, setQ] = useState("");
   const [results, setResults] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(-1);
+  const [kind, setKind] = useState(null);
+  const [inChapter, setInChapter] = useState(false);
+  const reading = useMatch("/:bookSlug/sections/:id")?.params.id;
+  const chapter = reading ? chapterOfSection(toc, reading) : null;
+  const chapterSlug = inChapter ? chapter?.slug : null;
   const timer = useRef(null);
   // Only the newest request may update the list: a slow answer for "jav"
   // must not replace the one for "java".
@@ -24,8 +37,19 @@ export default function SearchBox({ onNavigate }) {
   const optionId = (i) => `${listId}-${i}`;
 
   function onChange(e) {
-    const value = e.target.value;
-    setQ(value);
+    setQ(e.target.value);
+    search(e.target.value, { kind, chapter: chapterSlug });
+  }
+
+  // A changed filter searches again at once, keeping the text.
+  function setFilter(change) {
+    const filters = { kind, chapter: chapterSlug, ...change };
+    if ("kind" in change) setKind(change.kind);
+    if ("chapter" in change) setInChapter(Boolean(change.chapter));
+    search(q, filters, 0);
+  }
+
+  function search(value, filters, delay = 200) {
     clearTimeout(timer.current);
     const request = ++latest.current;
     if (!value.trim()) {
@@ -37,7 +61,7 @@ export default function SearchBox({ onNavigate }) {
     setLoading(true);
     timer.current = setTimeout(async () => {
       try {
-        const data = await api.search(bookSlug, value);
+        const data = await api.search(bookSlug, value, filters);
         if (request !== latest.current) return;
         setResults(data.results);
         setActive(data.results.length ? 0 : -1);
@@ -47,7 +71,7 @@ export default function SearchBox({ onNavigate }) {
       } finally {
         if (request === latest.current) setLoading(false);
       }
-    }, 200);
+    }, delay);
   }
 
   function goTo(r) {
@@ -110,9 +134,23 @@ export default function SearchBox({ onNavigate }) {
           aria-busy={loading}
           className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-[60vh] overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg animate-in fade-in-0 zoom-in-[0.98] scrollbar-thin"
         >
+          <li role="presentation" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-2 pb-2 pt-1">
+            {chapter && (
+              <FilterGroup
+                label="Where"
+                options={[
+                  { id: null, label: "Whole book" },
+                  { id: chapter.slug, label: "This chapter" },
+                ]}
+                value={chapterSlug ?? null}
+                onChange={(id) => setFilter({ chapter: id })}
+              />
+            )}
+            <FilterGroup label="What" options={KINDS} value={kind} onChange={(id) => setFilter({ kind: id })} />
+          </li>
           {results.length === 0 && (
             <li role="presentation" className="px-3 py-3 text-sm text-muted-foreground">
-              No matches
+              {loading ? "Searching…" : "No matches"}
             </li>
           )}
           {/* One result per section (its best-matching block), best first. */}
@@ -144,6 +182,32 @@ export default function SearchBox({ onNavigate }) {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+// A small segmented toggle in the results' header. Buttons keep the focus in
+// the search field (mousedown is cancelled), so typing can go on.
+function FilterGroup({ label, options, value, onChange }) {
+  return (
+    <div role="group" aria-label={label} className="flex rounded-md border bg-muted/40 p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.label}
+          type="button"
+          aria-pressed={value === o.id}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            onChange(o.id);
+          }}
+          className={cn(
+            "rounded-[5px] px-2 py-0.5 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground",
+            value === o.id && "bg-card text-foreground shadow-xs",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }
