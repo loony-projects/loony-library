@@ -501,6 +501,27 @@ test("API integration in isolated schema", async () => {
     await call("POST", "/auth/logout", {}, rc);
     assert.equal((await call("GET", "/me", undefined, rc)).status, 401);
 
+    // Word lookup: every glossary at once, the word itself first, then a
+    // meaning that has it as a word, then words that start with it.
+    const {
+      rows: [{ id: lookupBook }],
+    } = await pool.query("select id from books where slug = $1", [slug]);
+    await pool.query(
+      `insert into glossary_terms (book_id, term, expansion) values
+         ($1, 'forestry', 'हाग्रामा दानाय'), ($1, 'अरन्य', 'Noun. forest.'), ($1, 'forest', 'हाग्रा'),
+         ($1, 'deforestation', 'हाग्रा दानसांनाय'), ($1, '100%', 'all'), ($1, 'थै-बिगियान', 'haematology')`,
+      [lookupBook],
+    );
+    const forest = (await call("GET", "/lookup?q=Forest")).data.results.map((r) => r.term);
+    assert.deepEqual(forest, ["forest", "अरन्य", "forestry", "deforestation"]);
+    assert.deepEqual((await call("GET", `/lookup?q=${encodeURIComponent("बिगियान")}`)).data.results.map((r) => r.term), ["थै-बिगियान"]);
+    // % and _ are letters here, not wildcards.
+    assert.deepEqual((await call("GET", "/lookup?q=0%25")).data.results.map((r) => r.term), ["100%"]);
+    assert.deepEqual((await call("GET", "/lookup?q=_")).data.results, []);
+    assert.equal((await call("GET", "/lookup?q=a&limit=2")).data.results.length, 2);
+    assert.deepEqual((await call("GET", "/lookup")).data.sources.map((x) => [x.slug, x.terms]), [[slug, 6]]);
+    assert.equal((await call("GET", `/books/${slug}/toc`)).data.glossary_count, 6);
+
     // Covers: a designed cover is saved with its design, under a name that
     // changes with its bytes. Into a throwaway disk store, never the real one.
     const coverDir = await fs.mkdtemp(path.join(os.tmpdir(), "covers-test-"));

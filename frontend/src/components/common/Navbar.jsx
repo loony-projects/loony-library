@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Languages } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import AccountMenu from "../Account";
 import { ReadingSettings, ThemeToggle } from "../Preferences";
 import Logo from "./Logo";
@@ -26,6 +29,12 @@ export default function Navbar({ children, actions, className }) {
         <div className="flex min-w-0 flex-1 items-center justify-center">{children}</div>
         <div className="flex items-center gap-1">
           {actions}
+          <Button variant="ghost" size="sm" asChild className="text-muted-foreground hover:text-foreground">
+            <Link to="/lookup" aria-label="Word lookup">
+              <Languages />
+              <span className="hidden sm:inline">Look up</span>
+            </Link>
+          </Button>
           <ReadingSettings />
           <ThemeToggle />
           <AccountMenu />

@@ -151,6 +151,8 @@ export const api = {
     return get(`/api/books/${slug}/search?${params}`);
   },
   glossary: (slug) => get(`/api/books/${slug}/glossary`),
+  // Every dictionary and glossary: { q, results } for a word, { sources } without one.
+  lookup: (q, limit) => get(`/api/lookup?${new URLSearchParams(q ? { q, ...(limit ? { limit } : {}) } : {})}`),
   importReport: (slug) => get(`/api/books/${slug}/import-report`),
   symbols: (slug) => get(`/api/books/${slug}/symbols`),
   imageUrl: (path) => `${API_URL}/images/${path}`,

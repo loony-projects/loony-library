@@ -307,3 +307,34 @@ test("title page: the cover, a way in past the front pages, and back to where yo
   await page.getByRole("link", { name: "Continue reading" }).click();
   await expect(page).toHaveURL(there);
 });
+
+test("word lookup: a word finds its meaning in any glossary, and opens that glossary filtered", async ({ page }) => {
+  const pg = (await import("pg")).default;
+  const { DATABASE_URL, SCHEMA } = await import("../env.mjs");
+  const db = new pg.Client({ connectionString: DATABASE_URL, options: `-c search_path=${SCHEMA}` });
+  await db.connect();
+  const {
+    rows: [{ id }],
+  } = await db.query("select id from books where slug = 'e2e-test-book'");
+  // A book without terms has no glossary link.
+  await page.goto("/e2e-test-book");
+  await expect(page.getByRole("navigation", { name: "Table of contents" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abbreviations" })).toHaveCount(0);
+  await db.query("insert into glossary_terms (book_id, term, expansion) values ($1, 'अरन्य', 'Noun. forest.'), ($1, 'forestry', 'हाग्रामा दानाय')", [id]);
+  try {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Word lookup" }).click();
+    await page.getByLabel("Word to look up").fill("forest");
+    await expect(page).toHaveURL(/\/lookup\?q=forest/);
+    const results = page.getByRole("region", { name: BOOK });
+    await expect(results.getByRole("term").first()).toHaveText("अरन्य"); // the meaning "forest" beats "forestry"
+    await expect(results.getByRole("definition").first()).toHaveText("Noun. forest.");
+
+    await results.getByRole("link", { name: BOOK }).click();
+    await expect(page.getByLabel(/^Filter/)).toHaveValue("forest");
+    await expect(page.getByRole("link", { name: "Abbreviations" })).toBeVisible();
+  } finally {
+    await db.query("delete from glossary_terms where book_id = $1", [id]);
+    await db.end();
+  }
+});

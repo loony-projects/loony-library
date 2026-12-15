@@ -23,6 +23,7 @@ import MarkdownEditor from "./MarkdownEditor";
 import useReadingPlace from "./useReadingPlace";
 import BlockLink from "./BlockLink";
 import ReadingProgress from "./ReadingProgress";
+import SelectionLookup from "./SelectionLookup";
 import SearchBox from "./SearchBox";
 import PublishDialog from "./PublishDialog";
 import ReadingSkeleton from "./common/ReadingSkeleton";
@@ -227,6 +228,8 @@ function SectionContent() {
   return (
     <article className="relative animate-in fade-in-0 duration-300">
       {!editing && <ReadingProgress value={progress} />}
+      {/* Bodo and Hindi books: look up a selected word in the dictionaries. */}
+      {!editing && (["brx", "hi"].includes(book?.language) || book?.category_slug?.startsWith("bodo-")) && <SelectionLookup />}
       <OnThisPageAside headings={headings} lang={lang} />
       {(crumbs.length > 0 || trail.length > 0) && (
         <nav aria-label="Breadcrumb" className="mb-5">

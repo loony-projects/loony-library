@@ -4,6 +4,7 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import AuthorPage from "./components/AuthorPage";
 import ChapterPrint from "./components/ChapterPrint";
 import Drafts from "./components/Drafts";
+import WordLookup from "./components/WordLookup";
 import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
@@ -27,6 +28,7 @@ export default function App() {
             <Route path="/" element={<Library />} />
             {/* Static, so it wins over /:bookSlug. */}
             <Route path="/drafts" element={<Drafts />} />
+            <Route path="/lookup" element={<WordLookup />} />
             <Route
               path="/cover-designer/:bookSlug"
               element={

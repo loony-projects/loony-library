@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useOutletContext, useParams } from "react-router-dom";
+import { useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import DOMPurify from "dompurify";
 import { Search } from "lucide-react";
 import { api } from "../api";
@@ -16,7 +16,9 @@ export default function GlossaryPage() {
   const label = /glossary|dictionar/.test(book?.category_slug ?? "") ? "All terms" : "Abbreviations";
   const [terms, setTerms] = useState(null);
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState("");
+  const [params] = useSearchParams();
+  // From Word lookup: the page opens filtered to the word.
+  const [filter, setFilter] = useState(() => params.get("q") ?? "");
 
   useEffect(() => {
     setTerms(null);
@@ -45,7 +47,7 @@ export default function GlossaryPage() {
         <h1 className="font-serif text-[2.75rem] font-medium leading-tight tracking-[-0.015em]">
           {label}
         </h1>
-        {terms.length > 8 && (
+        {(terms.length > 8 || filter) && (
           <div className="relative mt-6 max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input

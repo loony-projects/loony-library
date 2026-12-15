@@ -10,7 +10,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router-dom";
-import { ArrowLeft, BookText, HeartPulse, Info, ListTree, Menu, Plus } from "lucide-react";
+import { ArrowLeft, BookText, HeartPulse, Info, Languages, ListTree, Menu, Plus } from "lucide-react";
 import { api } from "../api";
 import TocTree from "./TocTree";
 import SearchBox from "./SearchBox";
@@ -484,6 +484,13 @@ export default function Layout() {
                   </Button>
                 </Tooltip>
               )}
+              <Tooltip content="Look a word up in every dictionary and glossary">
+                <Button variant="ghost" size="sm" asChild className="text-muted-foreground hover:text-foreground">
+                  <Link to="/lookup" aria-label="Word lookup">
+                    <Languages />
+                  </Link>
+                </Button>
+              </Tooltip>
               <span className="mx-1 hidden h-5 w-px bg-border sm:block" />
               <ReadingSettings />
               <ThemeToggle />

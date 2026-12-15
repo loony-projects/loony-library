@@ -183,6 +183,12 @@ need extending.
 
 - [x] **P2** Book covers: a designed cover at deploy (`./loony covers`,
   from the book's record), editable in the app's cover designer.
+- [x] **P1** Word lookup across every dictionary and glossary (`/lookup`),
+  and "Look up" on a selected word in Bodo and Hindi books.
+- [ ] **P2** Dictionary and glossary pages: an A-Z (and Devanagari letter)
+  jump bar on the long letter pages.
+- [ ] **P2** Books without an author (the state textbooks): show the issuing
+  board or publisher instead of a gap.
 - [ ] **P3** Covers from the book itself: offer its first page image (a
   scanned cover) in the designer.
 - [ ] **P2** Book landing page: description, table of contents, stats
