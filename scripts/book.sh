@@ -9,6 +9,8 @@
 #   reload     Re-import it, keeping readers' notes and progress
 #   organize   Split chapter folders into sections (--apply to write)
 #   import     Check every book under a folder: import <folder> [--apply]
+#   golden     Re-parse every loaded book and compare it with its saved snapshot
+#              (--update: save new snapshots; slugs: only those books)
 #
 # The book is UPLOAD_BOOK_PATH from tools/book-import/.env, unless --book DIR
 # gives one for this run only (the .env file is not changed). DATABASE_URL
@@ -29,10 +31,10 @@ die() { echo "book: $*" >&2; exit 2; }
 cmd="${1:-}"
 [ "$#" -gt 0 ] && shift
 case "$cmd" in
-  dry-run | load | reload | organize | import) ;;
+  dry-run | load | reload | organize | import | golden) ;;
   -h | --help | help) usage; exit 0 ;;
   "") usage >&2; exit 2 ;;
-  *) die "unknown command '$cmd' (dry-run, load, reload, organize, import)" ;;
+  *) die "unknown command '$cmd' (dry-run, load, reload, organize, import, golden)" ;;
 esac
 
 args=()

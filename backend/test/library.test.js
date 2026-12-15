@@ -63,6 +63,7 @@ test("API integration in isolated schema", async () => {
       };
     }
     assert.equal((await call("POST", "/books", { title: "No" })).status, 403);
+    assert.deepEqual(await (await fetch(base + "/api/ready")).json(), { ok: true, database: "up" });
     const callback = await fetch(base + "/api/auth/callback?code=x&state=y", {
       redirect: "manual",
     });

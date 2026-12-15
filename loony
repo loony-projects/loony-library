@@ -44,6 +44,9 @@
 #   book import <folder> [--apply]
 #                         Check every book under <folder>; --apply loads the
 #                         new ones and reloads the rest
+#   book golden [--update] [slug...]
+#                         Re-parse every loaded book and compare it with
+#                         its snapshot (tools/book-import/golden/)
 #   unmangle --lang LANG [--path DIR] [args]
 #                         Repair flattened code listings in a book's
 #                         Markdown (scripts/unmangle.sh; --help for options)
@@ -345,8 +348,8 @@ cmd_book() {
   local sub="${1:-}"
   [ "$#" -gt 0 ] && shift
   case "$sub" in
-    dry-run | load | reload | import | organize) exec "$ROOT/scripts/book.sh" "$sub" "$@" ;;
-    *) echo "usage: ./loony book <dry-run|load|reload|import|organize> [args]" >&2; exit 2 ;;
+    dry-run | load | reload | import | organize | golden) exec "$ROOT/scripts/book.sh" "$sub" "$@" ;;
+    *) echo "usage: ./loony book <dry-run|load|reload|import|organize|golden> [args]" >&2; exit 2 ;;
   esac
 }
 

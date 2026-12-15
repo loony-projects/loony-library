@@ -258,9 +258,11 @@ need extending.
   service), frontend lint + build on every push and PR.
 - [x] **P1** Playwright smoke test: open a book, expand a chapter, read a
   section, search, sign in.
-- [ ] **P2** Golden-output tests for the parser: the outline of each real
-  book layout checked in as a fixture (small excerpts), so parser changes
-  show their effect.
+- [x] **P2** Golden outlines: `./loony book golden` re-parses every loaded
+  book and compares it with a local snapshot, so parser changes show their
+  effect before a reload.
+- [ ] **P3** The same in CI: small excerpts of each book layout checked in as
+  fixtures (the local snapshots name private books, so they stay local).
 - [ ] **P2** Frontend component tests (Vitest + Testing Library) for TocTree,
   SearchBox, ReadingTools.
 - [x] **P2** md-code-unmangler tests in CI.
@@ -276,7 +278,7 @@ need extending.
   tested.
 - [ ] **P2** Structured logging (pino) with request ids; error tracking
   (Sentry).
-- [ ] **P2** Health and readiness endpoints for Docker.
+- [x] **P2** Health and readiness endpoints for Docker (`/api/health`, `/api/ready`).
 - [ ] **P3** Metrics: request latency, slow queries, search volume.
 - [x] **P3** Object storage (S3-compatible) for images instead of local disk.
 

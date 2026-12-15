@@ -37,7 +37,7 @@ USER node
 WORKDIR /app/backend
 EXPOSE 4000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
-  CMD node -e "fetch('http://localhost:'+(process.env.PORT||4000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://localhost:'+(process.env.PORT||4000)+'/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 # Apply pending migrations (backend/migrations), then serve.
 CMD ["sh", "-c", "node scripts/migrate.js && exec node src/server.js"]

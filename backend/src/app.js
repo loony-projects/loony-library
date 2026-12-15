@@ -14,6 +14,7 @@ import { router as importReportRouter } from "./routes/importReport.js";
 import { authenticate, authRouter, editor, frontendOrigins } from "./auth.js";
 import { featuresRouter, visibility } from "./features.js";
 import { imageStore } from "./imageStore.js";
+import { pool } from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // The built frontend (`npm run build` in frontend/). When it's there, this
@@ -39,7 +40,26 @@ app.use(express.json({ limit: "2mb" }));
 app.use("/images", imageStore().serve("images"));
 app.use("/covers", imageStore().serve("covers"));
 
+// Liveness: the process answers. Readiness: it can also reach the database
+// (within READY_TIMEOUT_MS) - what Docker's health check uses.
 app.get("/api/health", (req, res) => res.json({ ok: true }));
+const READY_TIMEOUT_MS = 2000;
+app.get("/api/ready", async (req, res) => {
+  let timer;
+  try {
+    await Promise.race([
+      pool.query("select 1"),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), READY_TIMEOUT_MS);
+      }),
+    ]);
+    res.json({ ok: true, database: "up" });
+  } catch {
+    res.status(503).json({ ok: false, database: "down" });
+  } finally {
+    clearTimeout(timer);
+  }
+});
 app.use("/api", authenticate, authRouter, featuresRouter);
 app.use("/api", visibility);
 app.use("/api", (req, res, next) =>

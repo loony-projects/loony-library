@@ -13,6 +13,8 @@ tools/book-import/.env
 
 # Generated parser output (see docs/migration.md)
 tools/book-import/book-output.md
+# Golden outlines of your books (./loony book golden) - they name the books
+tools/book-import/golden/
 backend/data/
 
 # Logs

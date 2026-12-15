@@ -20,6 +20,7 @@
     "book:reload": "scripts/book.sh reload",
     "book:organize": "scripts/book.sh organize",
     "book:import": "scripts/book.sh import",
+    "book:golden": "scripts/book.sh golden",
     "unmangle": "scripts/unmangle.sh"
   }
 }

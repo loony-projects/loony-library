@@ -10,6 +10,7 @@
     "load": "node packages/migration/src/migrate.js",
     "reload": "node packages/migration/src/migrate.js --reload",
     "import": "node packages/migration/src/import.js",
+    "golden": "node packages/migration/src/golden.js",
     "test": "for p in markdown-parser migration organizer; do (cd packages/$p && npm test) || exit 1; done"
   }
 }

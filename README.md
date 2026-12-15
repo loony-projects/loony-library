@@ -94,6 +94,7 @@ The tools under `tools/` run from the repo root, through [scripts/](scripts/),
 npm run book:dry-run -- --book ~/Books/Programming_Languages/AI_ML_LLM/Build-LLM-2/markdown
 npm run book:load -- --category programming-languages --publish
 npm run book:reload              # also book:organize, book:import <folder> [--apply]
+npm run book:golden              # re-parse every loaded book, compare with its snapshot (--update to save)
 scripts/book.sh --help
 
 # md-code-unmangler: repair flattened code listings (writes a cleaned copy next to the input)
