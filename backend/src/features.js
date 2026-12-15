@@ -396,6 +396,29 @@ r.get(
     res.json(rows[0]);
   }),
 );
+// Recent editing across the library, from the history: every draft save
+// and every publish (which snapshots what it replaced).
+r.get(
+  "/activity",
+  editor,
+  wrap(async (req, res) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 30, 1), 100);
+    const { rows } = await pool.query(
+      `select r.id, r.created_at, r.section_id, s.title section_title,
+              case when r.markdown is null then 'published' else 'saved' end kind,
+              u.name user_name, r.user_id = $1 mine,
+              b.slug book_slug, b.title book_title, b.language book_language
+         from revisions r
+         join sections s on s.id = r.section_id
+         join chapters c on c.id = s.chapter_id
+         join books b on b.id = c.book_id
+         left join users u on u.id = r.user_id
+        order by r.created_at desc limit $2`,
+      [req.user.id, limit],
+    );
+    res.json({ activity: rows });
+  }),
+);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function saveDraft(req, res) {
   if (typeof req.body.markdown !== "string") throw fail("Markdown required");
@@ -453,33 +476,190 @@ async function snapshot(db, id, user) {
     [id, user],
   );
 }
+// Publishes a section: its saved draft (if any) replaces its blocks, after
+// a snapshot of the old ones goes into the history. Inside the caller's
+// transaction. False if there's no such section.
+async function publishSection(db, id, userId) {
+  const { rows } = await db.query(
+    "select * from sections where id=$1 for update",
+    [id],
+  );
+  if (!rows.length) return false;
+  await snapshot(db, id, userId);
+  if (rows[0].draft_markdown !== null)
+    await replaceContentBlocks(db, id, rows[0].draft_markdown);
+  await db.query(
+    "update sections set status='published',draft_markdown=null where id=$1",
+    [id],
+  );
+  return true;
+}
+async function inTransaction(fn) {
+  const db = await pool.connect();
+  try {
+    await db.query("begin");
+    const result = await fn(db);
+    await db.query("commit");
+    return result;
+  } catch (e) {
+    await db.query("rollback");
+    throw e;
+  } finally {
+    db.release();
+  }
+}
 r.post(
   "/sections/:id/publish",
   editor,
   wrap(async (req, res) => {
-    const db = await pool.connect();
-    try {
-      await db.query("begin");
-      const { rows } = await db.query(
-        "select * from sections where id=$1 for update",
-        [req.params.id],
+    await inTransaction(async (db) => {
+      if (!(await publishSection(db, req.params.id, req.user.id)))
+        throw fail("Section not found", 404);
+    });
+    res.json({ ok: true });
+  }),
+);
+// Several sections at once (the Drafts page), all or none.
+const MAX_BULK = 500;
+r.post(
+  "/sections/publish",
+  editor,
+  wrap(async (req, res) => {
+    const ids = req.body.ids;
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > MAX_BULK ||
+      !ids.every((id) => typeof id === "string" && UUID.test(id))
+    )
+      throw fail(`ids: 1 to ${MAX_BULK} section ids`);
+    await inTransaction(async (db) => {
+      for (const id of new Set(ids))
+        if (!(await publishSection(db, id, req.user.id)))
+          throw fail("Section not found", 404);
+    });
+    res.json({ ok: true, published: new Set(ids).size });
+  }),
+);
+// Restructuring: split a section at one of its subheadings, or merge a
+// section into the one before it. Both refuse while a draft is pending
+// (its Markdown would no longer match the blocks), and snapshot the
+// section that changes into its history first.
+async function lockSection(db, id) {
+  const { rows } = await db.query("select * from sections where id=$1 for update", [id]);
+  if (!rows.length) throw fail("Section not found", 404);
+  if (rows[0].draft_markdown !== null)
+    throw fail(`“${rows[0].title}” has unpublished changes: publish or discard them first`, 409);
+  return rows[0];
+}
+// The subheading and everything after it become a new section right after
+// this one, titled with the heading; this section's subsections move to the
+// new one, since they followed that text.
+r.post(
+  "/sections/:id/split",
+  editor,
+  wrap(async (req, res) => {
+    const blockId = req.body.block_id;
+    if (typeof blockId !== "string" || !UUID.test(blockId)) throw fail("block_id required");
+    const created = await inTransaction(async (db) => {
+      const section = await lockSection(db, req.params.id);
+      const { rows: blocks } = await db.query(
+        "select id, block_type, sort_order, content from content_blocks where section_id=$1 order by sort_order",
+        [section.id],
       );
-      if (!rows.length) throw fail("Section not found", 404);
-      await snapshot(db, req.params.id, req.user.id);
-      if (rows[0].draft_markdown !== null)
-        await replaceContentBlocks(db, req.params.id, rows[0].draft_markdown);
+      const at = blocks.findIndex((b) => b.id === blockId);
+      if (at < 0 || blocks[at].block_type !== "subheading")
+        throw fail("Split at one of this section's subheadings");
+      if (at === 0) throw fail("That subheading starts the section: rename the section instead");
+      const title = blocks[at].content.text?.trim();
+      if (!title) throw fail("That subheading has no text to use as a title");
+      await snapshot(db, section.id, req.user.id);
       await db.query(
-        "update sections set status='published',draft_markdown=null where id=$1",
-        [req.params.id],
+        `update sections set sort_order = sort_order + 1
+          where chapter_id=$1 and parent_id is not distinct from $2 and sort_order > $3`,
+        [section.chapter_id, section.parent_id, section.sort_order],
       );
-      await db.query("commit");
-      res.json({ ok: true });
-    } catch (e) {
-      await db.query("rollback");
-      throw e;
-    } finally {
-      db.release();
-    }
+      const {
+        rows: [next],
+      } = await db.query(
+        `insert into sections (chapter_id, parent_id, title, depth, sort_order, source_file, role, status)
+         values ($1,$2,$3,$4,$5,$6,$7,$8) returning id, title`,
+        [section.chapter_id, section.parent_id, title, section.depth, section.sort_order + 1,
+          section.source_file, section.role, section.status],
+      );
+      await db.query("delete from content_blocks where id=$1", [blockId]);
+      await db.query(
+        "update content_blocks set section_id=$2, sort_order = sort_order - $3 where section_id=$1 and sort_order > $3",
+        [section.id, next.id, blocks[at].sort_order],
+      );
+      await db.query("update sections set parent_id=$2 where parent_id=$1", [section.id, next.id]);
+      return next;
+    });
+    res.status(201).json({ section: created });
+  }),
+);
+// This section's text is appended to the one before it (same parent), under
+// a subheading with its title; its subsections, readers' notes and reading
+// places move along, and the section is removed.
+r.post(
+  "/sections/:id/merge",
+  editor,
+  wrap(async (req, res) => {
+    const into = await inTransaction(async (db) => {
+      const section = await lockSection(db, req.params.id);
+      const { rows: before } = await db.query(
+        `select id from sections
+          where chapter_id=$1 and parent_id is not distinct from $2 and sort_order < $3
+          order by sort_order desc limit 1`,
+        [section.chapter_id, section.parent_id, section.sort_order],
+      );
+      if (!before.length) throw fail("There's no section before this one to merge into");
+      const previous = await lockSection(db, before[0].id);
+      const { rows: kids } = await db.query("select 1 from sections where parent_id=$1 limit 1", [previous.id]);
+      if (kids.length)
+        throw fail(`“${previous.title}” has subsections, which would end up before this text`, 409);
+      await snapshot(db, previous.id, req.user.id);
+      const {
+        rows: [{ next }],
+      } = await db.query(
+        "select coalesce(max(sort_order) + 1, 0) next from content_blocks where section_id=$1",
+        [previous.id],
+      );
+      await db.query(
+        "insert into content_blocks (section_id, block_type, sort_order, content) values ($1,'subheading',$2,$3)",
+        [previous.id, next, { text: section.numbering ? `${section.numbering} ${section.title}` : section.title }],
+      );
+      const {
+        rows: [{ first }],
+      } = await db.query(
+        "select coalesce(min(sort_order), 0) first from content_blocks where section_id=$1",
+        [section.id],
+      );
+      await db.query(
+        "update content_blocks set section_id=$2, sort_order = sort_order - $3 + $4 where section_id=$1",
+        [section.id, previous.id, first, next + 1],
+      );
+      await db.query("update sections set parent_id=$2 where parent_id=$1", [section.id, previous.id]);
+      await db.query("update annotations set section_id=$2 where section_id=$1", [section.id, previous.id]);
+      await db.query("update reading set section_id=$2 where section_id=$1", [section.id, previous.id]);
+      await db.query("delete from sections where id=$1", [section.id]);
+      return { id: previous.id, title: previous.title };
+    });
+    res.json({ section: into });
+  }),
+);
+// Drops the saved draft; the published text stays. The draft's last save
+// is still in the history, to restore.
+r.delete(
+  "/sections/:id/draft",
+  editor,
+  wrap(async (req, res) => {
+    const { rowCount } = await pool.query(
+      "update sections set draft_markdown=null where id=$1",
+      [req.params.id],
+    );
+    if (!rowCount) throw fail("Section not found", 404);
+    res.json({ ok: true });
   }),
 );
 r.get(
@@ -487,7 +667,10 @@ r.get(
   editor,
   wrap(async (req, res) => {
     const { rows } = await pool.query(
-      "select id,title,created_at from revisions where section_id=$1 order by created_at desc limit 100",
+      `select r.id, r.title, r.created_at, u.name user_name,
+              case when r.markdown is null then 'published' else 'saved' end kind
+         from revisions r left join users u on u.id = r.user_id
+        where r.section_id=$1 order by r.created_at desc limit 100`,
       [req.params.id],
     );
     res.json({ revisions: rows });

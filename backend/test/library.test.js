@@ -439,6 +439,63 @@ test("API integration in isolated schema", async () => {
     );
     const emptyExport = await call("GET", `/books/${slug}/export?format=md`);
     assert(!emptyExport.data.includes("Hidden nested marker"));
+    // Editing workflow: bulk publish, split, merge, discard, activity.
+    const splitting = await call("POST", `/books/${slug}/chapters`, { title: "Splitting" }, cookie);
+    const xs = splitting.data.section.id;
+    await call(
+      "PUT",
+      `/sections/${xs}/draft`,
+      { markdown: "Intro.\n\n## Part two\n\nMore.\n\n## Part three\n\nLast." },
+      cookie,
+    );
+    assert.equal(
+      (await call("POST", `/sections/${xs}/split`, { block_id: xs }, cookie)).status,
+      409,
+      "not while a draft is pending",
+    );
+    assert.equal((await call("POST", "/sections/publish", { ids: [] }, cookie)).status, 400);
+    assert.equal((await call("POST", "/sections/publish", { ids: [xs] }, rc)).status, 403);
+    assert.equal((await call("POST", "/sections/publish", { ids: [xs, xs] }, cookie)).data.published, 1);
+    const blocksOf = async (id) => (await call("GET", `/sections/${id}`, undefined, cookie)).data.blocks;
+    const texts = (blocks) => blocks.map((b) => `${b.block_type}:${b.content.text}`);
+    const [intro, partTwo] = await blocksOf(xs);
+    assert.equal(
+      (await call("POST", `/sections/${xs}/split`, { block_id: intro.id }, cookie)).status,
+      400,
+      "a paragraph is no place to split",
+    );
+    const parted = await call("POST", `/sections/${xs}/split`, { block_id: partTwo.id }, cookie);
+    assert.equal(parted.status, 201);
+    const ps = parted.data.section.id;
+    assert.equal(parted.data.section.title, "Part two");
+    assert.deepEqual(texts(await blocksOf(xs)), ["paragraph:Intro."]);
+    assert.deepEqual(texts(await blocksOf(ps)), ["paragraph:More.", "subheading:Part three", "paragraph:Last."]);
+    const splitToc = (await call("GET", `/books/${slug}/toc`, undefined, cookie)).data.chapters.find(
+      (c) => c.id === splitting.data.chapter.id,
+    );
+    assert.deepEqual(splitToc.sections.map((x) => x.id), [xs, ps]);
+    assert.equal((await call("POST", `/sections/${xs}/merge`, {}, cookie)).status, 400, "nothing before it");
+    assert.equal((await call("POST", `/sections/${ps}/merge`, {}, cookie)).data.section.id, xs);
+    assert.deepEqual(texts(await blocksOf(xs)), [
+      "paragraph:Intro.",
+      "subheading:Part two",
+      "paragraph:More.",
+      "subheading:Part three",
+      "paragraph:Last.",
+    ]);
+    assert.equal((await call("GET", `/sections/${ps}`, undefined, cookie)).status, 404);
+    // Discarding a draft keeps the published text.
+    await call("PUT", `/sections/${xs}/draft`, { markdown: "Throwaway" }, cookie);
+    assert.equal((await call("DELETE", `/sections/${xs}/draft`, undefined, cookie)).status, 200);
+    assert.equal((await call("GET", `/sections/${xs}/editor`, undefined, cookie)).data.draft_markdown, null);
+    assert.equal((await blocksOf(xs)).length, 5);
+    // The history says what each entry was and who made it.
+    const kinds = (await call("GET", `/sections/${xs}/revisions`, undefined, cookie)).data.revisions;
+    assert.deepEqual([kinds[0].kind, kinds[0].user_name], ["saved", "Editor"]);
+    assert.ok(kinds.some((k) => k.kind === "published"));
+    const [latest] = (await call("GET", "/activity?limit=5", undefined, cookie)).data.activity;
+    assert.deepEqual([latest.section_id, latest.kind, latest.mine, latest.book_slug], [xs, "saved", true, slug]);
+    assert.equal((await call("GET", "/activity", undefined, rc)).status, 403);
     await call("POST", "/auth/logout", {}, rc);
     assert.equal((await call("GET", "/me", undefined, rc)).status, 401);
   } finally {

@@ -1,15 +1,111 @@
-import { useState } from "react";
-import { ArrowDown, ArrowUp, Check, GripVertical } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useMatch, useNavigate } from "react-router-dom";
+import { ArrowDown, ArrowUp, Check, Combine, Ellipsis, GripVertical, Scissors } from "lucide-react";
 import { api } from "../api";
 import { cn } from "@/lib/utils";
 import { InlineMessage } from "./common/States";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+// Pick the subheading to split a section at: it and what follows become a
+// new section after this one (backend: POST /sections/:id/split). Mounted
+// per section (keyed), so it loads that section's blocks once.
+function SplitDialog({ section, onClose, onSplit }) {
+  const [blocks, setBlocks] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api
+      .section(section.id)
+      .then((d) => setBlocks(d.blocks))
+      .catch((e) => setError(e.message));
+  }, [section.id]);
+  const headings = (blocks || []).map((b, k) => ({ ...b, k })).filter((b) => b.block_type === "subheading" && b.k > 0);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Split “{section.title}”</DialogTitle>
+          <DialogDescription>
+            The subheading you pick, and everything after it, becomes a new section right after this one,
+            named after the subheading. Its subsections move with that part.
+          </DialogDescription>
+        </DialogHeader>
+        {error && <InlineMessage tone="error">{error}</InlineMessage>}
+        {!blocks && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
+        {blocks && headings.length === 0 && (
+          <p className="text-sm text-muted-foreground">This section has no subheadings to split at.</p>
+        )}
+        {headings.length > 0 && (
+          <ul className="grid max-h-80 gap-1 overflow-y-auto scrollbar-thin" aria-label="Subheadings">
+            {headings.map((h) => (
+              <li key={h.id}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
+                  onClick={async () => {
+                    try {
+                      await onSplit(h.id);
+                    } catch (e) {
+                      setError(e.message);
+                    }
+                  }}
+                >
+                  <Scissors className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{h.content.text}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function OutlineEditor({ toc, refresh, open, onOpenChange }) {
   const [error, setError] = useState(""),
     [drag, setDrag] = useState(null),
-    [over, setOver] = useState(null);
+    [over, setOver] = useState(null),
+    [splitting, setSplitting] = useState(null);
+  const navigate = useNavigate();
+  const reading = useMatch("/:bookSlug/sections/:id");
+  async function split(blockId) {
+    const d = await api.post(`/api/sections/${splitting.id}/split`, { block_id: blockId });
+    setSplitting(null);
+    setError("");
+    await refresh();
+    return d;
+  }
+  async function merge(n, previous) {
+    if (
+      !window.confirm(
+        `Merge “${n.title}” into “${previous.title}”? Its text goes at the end of “${previous.title}” under a subheading, and “${n.title}” is removed.`,
+      )
+    )
+      return;
+    try {
+      const d = await api.post(`/api/sections/${n.id}/merge`, {});
+      setError("");
+      await refresh();
+      // The section being read no longer exists: show where its text went.
+      if (reading?.params.id === n.id) navigate(`/${reading.params.bookSlug}/sections/${d.section.id}`, { replace: true });
+    } catch (e) {
+      setError(e.message);
+    }
+  }
   async function move(kind, nodes, from, to) {
     if (to < 0 || to >= nodes.length || from === to) return;
     try {
@@ -119,6 +215,25 @@ export default function OutlineEditor({ toc, refresh, open, onOpenChange }) {
                 >
                   <ArrowDown />
                 </Button>
+                {kind === "sections" && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`More actions for ${n.title}`}>
+                        <Ellipsis />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setSplitting(n)}>
+                        <Scissors />
+                        Split at a subheading…
+                      </DropdownMenuItem>
+                      <DropdownMenuItem disabled={i === 0} onSelect={() => merge(n, nodes[i - 1])}>
+                        <Combine />
+                        Merge into the section above
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
               </div>
             </form>
             {(n.sections || n.children || []).length > 0 &&
@@ -134,7 +249,8 @@ export default function OutlineEditor({ toc, refresh, open, onOpenChange }) {
         <SheetHeader>
           <SheetTitle>Edit & reorder contents</SheetTitle>
           <SheetDescription>
-            Drag siblings to reorder, or use the arrows. Press Enter to save a name.
+            Drag siblings to reorder, or use the arrows. Press Enter to save a name. A section’s “…” menu
+            splits it at a subheading or merges it into the one above.
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 scrollbar-thin">
@@ -146,6 +262,9 @@ export default function OutlineEditor({ toc, refresh, open, onOpenChange }) {
           )}
         </div>
       </SheetContent>
+      {splitting && (
+        <SplitDialog key={splitting.id} section={splitting} onClose={() => setSplitting(null)} onSplit={split} />
+      )}
     </Sheet>
   );
 }

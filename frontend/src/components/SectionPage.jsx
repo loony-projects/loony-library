@@ -19,6 +19,7 @@ import { OnThisPageAside, OnThisPageMenu } from "./OnThisPage";
 import { subheadingsOf } from "@/lib/headings";
 import { highlightTerms, holdInView } from "@/lib/jump";
 import MarkdownEditor from "./MarkdownEditor";
+import PublishDialog from "./PublishDialog";
 import ReadingSkeleton from "./common/ReadingSkeleton";
 import { EmptyState, ErrorState } from "./common/States";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +47,7 @@ function SectionContent() {
   const [draft, setDraft] = useState(null),
     [revisions, setRevisions] = useState([]),
     [notice, setNotice] = useState(""),
-    [publishing, setPublishing] = useState(false);
+    [reviewing, setReviewing] = useState(false);
   useEffect(() => {
     setDraft(null);
     setRevisions([]);
@@ -149,21 +150,23 @@ function SectionContent() {
     return saved;
   }
 
+  // From the review dialog, which shows any error.
+  async function refreshHistory() {
+    const r = await api.get(`/api/sections/${id}/revisions`);
+    setRevisions(r.revisions);
+  }
   async function publish() {
-    setPublishing(true);
-    try {
-      await api.post(`/api/sections/${id}/publish`, {});
-      setData(await api.section(id));
-      setDraft(null);
-      const r = await api.get(`/api/sections/${id}/revisions`);
-      setRevisions(r.revisions);
-      await refresh();
-      setNotice("Published");
-    } catch (e) {
-      setNotice(e.message);
-    } finally {
-      setPublishing(false);
-    }
+    await api.post(`/api/sections/${id}/publish`, {});
+    setData(await api.section(id));
+    setDraft(null);
+    await Promise.all([refreshHistory(), refresh()]);
+    setNotice("Published");
+  }
+  async function discard() {
+    await api.del(`/api/sections/${id}/draft`);
+    setDraft(null);
+    await refreshHistory();
+    setNotice("Draft discarded. Its last save is in the version history.");
   }
 
   async function restore(revisionId) {
@@ -256,16 +259,25 @@ function SectionContent() {
                     {revisions.map((r) => (
                       <DropdownMenuItem key={r.id} onSelect={() => restore(r.id)}>
                         <RotateCcw />
-                        <span className="flex-1">{formatDate(r.created_at)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block">{formatDate(r.created_at)}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {/* A publish snapshots the text it replaced. */}
+                            {r.kind === "published" ? "Before a publish" : "Saved"}
+                            {r.user_name && ` · ${r.user_name}`}
+                          </span>
+                        </span>
                         <span className="text-xs text-muted-foreground">Restore</span>
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button variant="soft" size="sm" onClick={publish} disabled={publishing}>
-                  <Upload />
-                  {publishing ? "Publishing…" : "Publish saved draft"}
-                </Button>
+                {(draft !== null || section.status === "draft") && (
+                  <Button variant="soft" size="sm" onClick={() => setReviewing(true)} disabled={!editorReady}>
+                    <Upload />
+                    Review & publish
+                  </Button>
+                )}
                 {!editing && (
                   <Button size="sm" disabled={!editorReady} onClick={() => setEditing(true)}>
                     <Pencil />
@@ -283,6 +295,18 @@ function SectionContent() {
         )}
       </header>
 
+      {editor && editorReady && (
+        <PublishDialog
+          open={reviewing}
+          onOpenChange={setReviewing}
+          title={section.title}
+          published={blocksToMarkdown(blocks)}
+          draft={draft}
+          isNew={section.status === "draft"}
+          onPublish={publish}
+          onDiscard={discard}
+        />
+      )}
       {editing && editor && editorReady ? (
         <MarkdownEditor
           title={

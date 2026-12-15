@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, CircleCheck, PencilLine } from "lucide-react";
+import { ArrowLeft, CircleCheck, Loader2, PencilLine, Upload } from "lucide-react";
 import { api } from "../api";
 import { useAccount } from "./Account";
 import { langAttr, plural, timeAgo } from "@/lib/format";
@@ -9,6 +9,7 @@ import { EmptyState, ErrorState } from "./common/States";
 import BookCover from "./library/BookCover";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Opens a section straight in its editor (SectionPage reads autoEdit).
@@ -37,8 +38,36 @@ function Summary({ book }) {
   return <p className="mt-2 text-sm text-muted-foreground">{parts.join(" · ")}</p>;
 }
 
-function DraftBook({ book }) {
+function DraftBook({ book, onPublished }) {
   const last = book.last_edit;
+  const [selected, setSelected] = useState(() => new Set());
+  const [publishing, setPublishing] = useState(false);
+  const [error, setError] = useState("");
+  const allIds = book.sections.map((s) => s.id);
+  const allSelected = allIds.length > 0 && allIds.every((id) => selected.has(id));
+  function toggle(id, on) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+  async function publishSelected() {
+    const ids = allIds.filter((id) => selected.has(id));
+    if (!window.confirm(`Publish ${plural(ids.length, "section")} of “${book.title}”?`)) return;
+    setPublishing(true);
+    setError("");
+    try {
+      await api.post("/api/sections/publish", { ids });
+      setSelected(new Set());
+      onPublished();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setPublishing(false);
+    }
+  }
   return (
     <article className="rounded-xl border bg-card p-5 sm:p-6">
       <div className="flex gap-5">
@@ -83,14 +112,45 @@ function DraftBook({ book }) {
         </div>
       </div>
       {book.sections.length > 0 && (
-        <ul className="mt-5 divide-y border-t" aria-label={`Sections in progress in ${book.title}`}>
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3">
+          <label className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
+            <Checkbox
+              checked={allSelected ? true : selected.size ? "indeterminate" : false}
+              onCheckedChange={(on) => setSelected(on === true ? new Set(allIds) : new Set())}
+            />
+            Select all
+          </label>
+          <Button
+            size="sm"
+            variant="soft"
+            className="ml-auto"
+            disabled={!selected.size || publishing}
+            onClick={publishSelected}
+          >
+            {publishing ? <Loader2 className="animate-spin" /> : <Upload />}
+            Publish {selected.size ? plural(selected.size, "section") : "selected"}
+          </Button>
+          {error && (
+            <p role="alert" className="w-full text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+      {book.sections.length > 0 && (
+        <ul className="mt-2 divide-y" aria-label={`Sections in progress in ${book.title}`}>
           {book.sections.map((s) => {
             const state = sectionState(s);
             return (
-              <li key={s.id}>
+              <li key={s.id} className="flex items-center gap-2.5">
+                <Checkbox
+                  checked={selected.has(s.id)}
+                  onCheckedChange={(on) => toggle(s.id, on === true)}
+                  aria-label={`Select ${s.title}`}
+                />
                 <Link
                   {...editorLink(book, s.id)}
-                  className="-mx-2 flex flex-col gap-1 rounded-md px-2 py-3 outline-none transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring sm:flex-row sm:items-center sm:gap-4"
+                  className="flex min-w-0 flex-1 flex-col gap-1 rounded-md px-2 py-3 outline-none transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring sm:flex-row sm:items-center sm:gap-4"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium">
@@ -115,6 +175,44 @@ function DraftBook({ book }) {
         </ul>
       )}
     </article>
+  );
+}
+
+// Recent saves and publishes across the library (from the history).
+function RecentActivity({ reloadKey }) {
+  const [items, setItems] = useState(null);
+  useEffect(() => {
+    api
+      .get("/api/activity?limit=20")
+      .then((d) => setItems(d.activity))
+      .catch(() => setItems([]));
+  }, [reloadKey]);
+  if (!items?.length) return null;
+  return (
+    <section aria-labelledby="activity-heading" className="mt-14">
+      <h2 id="activity-heading" className="mb-3 font-serif text-2xl font-medium tracking-tight">
+        Recent activity
+      </h2>
+      <ol className="divide-y rounded-xl border bg-card px-4">
+        {items.map((a) => (
+          <li key={a.id} className="flex flex-col gap-0.5 py-3 text-sm sm:flex-row sm:items-baseline sm:gap-3">
+            <span className="min-w-0 flex-1">
+              <span className="text-muted-foreground">
+                {a.mine ? "You" : a.user_name || "Someone"} {a.kind === "published" ? "published" : "saved"}{" "}
+              </span>
+              <Link to={`/${a.book_slug}/sections/${a.section_id}`} className="font-medium hover:text-primary">
+                {a.section_title}
+              </Link>
+              <span className="text-muted-foreground"> in </span>
+              <span lang={langAttr(a.book_language)}>{a.book_title}</span>
+            </span>
+            <time dateTime={a.created_at} className="shrink-0 text-[13px] text-muted-foreground">
+              {timeAgo(a.created_at)}
+            </time>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -175,7 +273,11 @@ export default function Drafts() {
     body = (
       <div className="grid gap-5">
         {books.map((b) => (
-          <DraftBook key={b.id} book={b} />
+          <DraftBook
+            key={b.id}
+            book={b}
+            onPublished={() => setReloadKey((k) => k + 1)}
+          />
         ))}
       </div>
     );
@@ -198,6 +300,7 @@ export default function Drafts() {
           </p>
         </header>
         {body}
+        {editor && <RecentActivity reloadKey={reloadKey} />}
       </main>
     </div>
   );

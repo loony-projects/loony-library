@@ -169,3 +169,56 @@ test("autosave: a pause in typing saves the draft, one history entry per session
   await page.goBack();
   await expect.poll(draftOf).toMatch(/Then away\.$/);
 });
+
+test("editing workflow: review and publish, discard, split and merge, publish several", async ({ page, context }) => {
+  page.on("dialog", (d) => d.accept()); // the confirm() prompts
+  await signInAsEditor(context, "workflow@e2e.test");
+  const flat = (nodes) => nodes.flatMap((n) => [n, ...flat(n.children || [])]);
+  const titles = async () =>
+    flat((await (await page.request.get("/api/books/e2e-test-book/toc")).json()).chapters.flatMap((c) => c.sections)).map(
+      (s) => s.title,
+    );
+  const sections = flat((await (await page.request.get("/api/books/e2e-test-book/toc")).json()).chapters.flatMap((c) => c.sections));
+  const target = sections.find((s) => s.title.includes("Finding Words"));
+  const save = (id, markdown) => page.request.put(`/api/sections/${id}/draft`, { data: { markdown } });
+
+  // Review shows what changes; Publish makes it what readers see.
+  await save(target.id, "Search finds the rare word zanzibarquux in this section.\n\n## Second half\n\nThe rest.");
+  await page.goto(`/e2e-test-book/sections/${target.id}`);
+  await page.getByRole("button", { name: "Review & publish" }).click();
+  const review = page.getByRole("dialog", { name: "Review and publish" });
+  await expect(review.getByRole("region", { name: "Changes" })).toContainText("Added: ## Second half");
+  await review.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(review).toHaveCount(0);
+  await expect(page.locator(".section-content")).toContainText("The rest.");
+  await expect(page.getByRole("button", { name: "Review & publish" })).toHaveCount(0);
+
+  // Discarding a draft leaves the published text.
+  await save(target.id, "Throwaway words.");
+  await page.reload();
+  await page.getByRole("button", { name: "Review & publish" }).click();
+  await review.getByRole("button", { name: "Discard draft" }).click();
+  await expect(page.getByText(/Draft discarded/)).toBeVisible();
+  await expect(page.locator(".section-content")).toContainText("The rest.");
+
+  // Split at the subheading, then merge back, from the outline editor.
+  await page.getByRole("button", { name: "Outline" }).click();
+  await page.getByRole("button", { name: `More actions for ${target.title}` }).click();
+  await page.getByRole("menuitem", { name: "Split at a subheading…" }).click();
+  await page.getByRole("dialog", { name: /^Split/ }).getByRole("button", { name: "Second half" }).click();
+  await expect.poll(titles).toContain("Second half");
+  await page.getByRole("button", { name: "More actions for Second half" }).click();
+  await page.getByRole("menuitem", { name: "Merge into the section above" }).click();
+  await expect.poll(titles).not.toContain("Second half");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".section-content")).toContainText("The rest.");
+
+  // Publish every pending change from the Drafts page at once.
+  await save(target.id, "Bulk change.");
+  await page.goto("/drafts");
+  await page.getByText("Select all").click();
+  await page.getByRole("button", { name: /^Publish \d+ sections$/ }).click();
+  await expect(page.getByRole("heading", { name: "Nothing in progress" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent activity" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: /You published/ }).first()).toBeVisible();
+});

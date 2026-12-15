@@ -218,9 +218,17 @@ need extending.
   reloading or going Back saves what's left.
 - [ ] **P2** Upload a book from the browser (zip of `markdown/`), run the
   dry-run, show the outline, then publish.
-- [ ] **P2** Bulk actions: publish/unpublish/delete several books.
-- [ ] **P2** Split or merge sections from the outline editor.
-- [ ] **P2** Audit log of editor actions.
+- [x] **P2** Publish several sections at once (Drafts page: select, or
+  select all).
+- [x] **P2** Review before publishing: the draft's changes against the
+  published text, line by line; discard a draft.
+- [ ] **P3** Bulk actions on books: publish/unpublish/delete several.
+- [x] **P2** Split a section at a subheading, or merge it into the one
+  above, from the outline editor.
+- [x] **P2** Recent activity (Drafts page): saves and publishes, by whom,
+  from the version history.
+- [ ] **P3** Full audit log (renames, reorders, splits, deletes): needs its
+  own table.
 - [ ] **P3** Roles beyond editor: per-book editors, reviewers.
 - [ ] **P3** Scheduled publishing.
 
