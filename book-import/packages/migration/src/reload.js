@@ -109,7 +109,8 @@ export async function restore(client, bookId, saved, newChapters) {
     if (!m) { report.lost++; continue; }
     await client.query(
       "insert into revisions (id, section_id, user_id, title, blocks, markdown, created_at) values ($1,$2,$3,$4,$5,$6,$7)",
-      [r.id, m.id, r.user_id, r.title, r.blocks, r.markdown, r.created_at]
+      // pg sends a JS array as a Postgres array literal, not JSON
+      [r.id, m.id, r.user_id, r.title, JSON.stringify(r.blocks), r.markdown, r.created_at]
     );
     report.revisions[m.how]++;
   }
