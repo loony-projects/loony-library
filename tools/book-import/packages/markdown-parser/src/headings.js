@@ -32,15 +32,26 @@ const PLAIN_INLINE = new Set(["text", "break"]);
 // The heading's inline markdown ("Vol-1: Morphology *(Bases & Affixes)*"),
 // without its "#" marker - only when it has formatting (emphasis, strong,
 // code, links, ...), so the plain-text title stays the single source for
-// ordinary headings.
+// ordinary headings. Bold around the whole heading ("## **Contents**", common
+// in PDF conversions) is dropped: a heading is bold already.
 function inlineMarkdown(node, source) {
-  const children = node.children ?? [];
-  if (!source || !children.length || children.every((c) => PLAIN_INLINE.has(c.type))) return null;
+  // "**X**" -> X, and "***X***" (emphasis around strong) -> "*X*".
+  let children = node.children ?? [];
+  let wrap = "";
+  for (;;) {
+    const only = children.length === 1 ? children[0] : null;
+    if (only?.type === "strong") children = only.children ?? [];
+    else if (!wrap && only?.type === "emphasis" && only.children?.length === 1 && only.children[0].type === "strong") {
+      wrap = "*";
+      children = only.children[0].children ?? [];
+    } else break;
+  }
+  if (!source || !children.length || (!wrap && children.every((c) => PLAIN_INLINE.has(c.type)))) return null;
   const first = children[0].position;
   const last = children.at(-1).position;
   if (!first || !last) return null;
-  const markdown = sourceOf(source, { position: { start: first.start, end: last.end } });
-  return markdown.replace(/\s+/g, " ").trim() || null;
+  const inner = sourceOf(source, { position: { start: first.start, end: last.end } }).replace(/\s+/g, " ").trim();
+  return inner ? `${wrap}${inner}${wrap}` : null;
 }
 
 /**

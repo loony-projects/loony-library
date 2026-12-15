@@ -125,3 +125,8 @@ test("a heading's inline formatting survives as its subheading's markdown; plain
   const [item] = parseFile("#### 4.2 *Verb+Verb*  Complex\nVerbs {#id}".replace("\n", " "));
   assert.equal(item.markdown, "4.2 *Verb+Verb* Complex Verbs {#id}", "whitespace collapsed, numbering kept as written");
 });
+
+test("bold around a whole heading isn't formatting worth keeping (headings are bold), but formatting inside it is", () => {
+  const items = parseFile("## **Contents**\n\n## ***Whole italic too***\n\n## **Fluent Python** *Clear, Concise*");
+  assert.deepEqual(items.map((i) => i.markdown), [undefined, "*Whole italic too*", "**Fluent Python** *Clear, Concise*"]);
+});

@@ -62,7 +62,7 @@ need extending.
   tree-sitter analyzers already in the parser.
 - [ ] **P2** Join paragraphs split across page breaks (the `<!-- page N -->`
   seams in the middle of a sentence).
-- [ ] **P2** Fix bold/italic noise around headings (`## **Title**`) at import.
+- [x] **P2** Fix bold/italic noise around headings (`## **Title**`) at import.
 - [ ] **P2** Footnotes: link `<sup>1</sup>` markers to their notes.
 - [ ] **P2** Callouts: turn "Note", "Tip", "Warning" sidebars into styled
   admonition blocks.

@@ -275,6 +275,10 @@
     letter-spacing: 0.02em;
     margin: 1.8em 0 0.6em;
   }
+  /* A subheading is semibold already: bold inside it must be heavier to show. */
+  .reading .block-subheading strong {
+    font-weight: 800;
+  }
   .reading ul,
   .reading ol {
     margin: 0 0 1.1em;
