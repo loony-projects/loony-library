@@ -117,7 +117,7 @@ export default function Home() {
     );
 
   const chapterCount = toc.chapters.filter((c) => c.number).length;
-  const imprint = [book.edition && (/edition/i.test(book.edition) ? book.edition : `${book.edition} edition`), book.publisher, book.published_year]
+  const imprint = [book.edition && (/^\d+(?:st|nd|rd|th)?$/i.test(book.edition.trim()) ? `${book.edition} edition` : book.edition), book.publisher, book.published_year]
     .filter(Boolean)
     .join(" · ");
   const authors = book.authors?.length ? book.authors : null;
