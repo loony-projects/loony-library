@@ -20,6 +20,7 @@ React SPA  →  Node.js/Express API  →  PostgreSQL
 - [e2e/](e2e/) — Playwright browser tests (`./loony e2e`)
 - [docker/](docker/) — Dockerfiles, nginx config and `docker-compose.yml`
 - [docs/](docs/) — design notes, ER diagram, and migration details
+- [scripts/](scripts/) — `book.sh` and `unmangle.sh`: run the tools from anywhere (also `npm run book:*` / `npm run unmangle`)
 - [loony](loony) — dev script: start/stop services, load books, run tests (`./loony help`)
 
 ## Quick start
@@ -82,6 +83,25 @@ the dev servers (`./loony help` lists every command) - see [docs/dev_setup.md](d
 ## Adding a book
 
 The platform is book-agnostic: a book is just a directory of Markdown (e.g. pdf-to-md output). Point the loader at it — chapters and sections come from its organized folders (see [docs/prompts/organize-book-markdown.md](docs/prompts/organize-book-markdown.md)) or, for flat pages, from the book's own contents page; title and slug come from the directory. A book without a contents page is reported ("Chapters weren't found") instead of being imported. See [docs/migration.md](docs/migration.md).
+
+## Running the tools
+
+The tools under `tools/` run from the repo root, through [scripts/](scripts/),
+`npm run` or `./loony` (all three run the same script):
+
+```sh
+# book-import: the book is UPLOAD_BOOK_PATH (tools/book-import/.env), or --book DIR for one run
+npm run book:dry-run -- --book ~/Books/Programming_Languages/AI_ML_LLM/Build-LLM-2/markdown
+npm run book:load -- --category programming-languages --publish
+npm run book:reload              # also book:organize, book:import <folder> [--apply]
+scripts/book.sh --help
+
+# md-code-unmangler: repair flattened code listings (writes a cleaned copy next to the input)
+npm run unmangle -- --lang java --path Books/Programming_Languages/Java/Java-Ninth-Edition/markdown --dry-run
+scripts/unmangle.sh --help
+```
+
+`./loony book <command>` and `./loony unmangle` are the same commands.
 
 ## Docs
 

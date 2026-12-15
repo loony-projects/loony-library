@@ -34,8 +34,9 @@
 #                         loony-s3 bucket in backend/.env (S3_*), skipping
 #                         files already there; see docs/dev_setup.md
 #
-# Books (args go to the tool, see docs/migration.md). Except for import, the
-# book is the one in UPLOAD_BOOK_PATH, tools/book-import/.env.
+# Books (scripts/book.sh; args go to the tool, see docs/migration.md). Except
+# for import, the book is the one in UPLOAD_BOOK_PATH, tools/book-import/.env,
+# or --book DIR for one run.
 #   book dry-run [args]   Parse it and write tools/book-import/book-output.md
 #   book load [args]      Load it into the library (--reset: replace it)
 #   book reload [args]    Re-import it, keeping readers' notes and progress
@@ -43,6 +44,9 @@
 #   book import <folder> [--apply]
 #                         Check every book under <folder>; --apply loads the
 #                         new ones and reloads the rest
+#   unmangle --lang LANG [--path DIR] [args]
+#                         Repair flattened code listings in a book's
+#                         Markdown (scripts/unmangle.sh; --help for options)
 #
 # Services:
 #   auth      loony-auth's auth-api (LOONY_AUTH_PORT, default 2001), after
@@ -341,7 +345,7 @@ cmd_book() {
   local sub="${1:-}"
   [ "$#" -gt 0 ] && shift
   case "$sub" in
-    dry-run | load | reload | import | organize) npm_in tools/book-import "$sub" "$@" ;;
+    dry-run | load | reload | import | organize) exec "$ROOT/scripts/book.sh" "$sub" "$@" ;;
     *) echo "usage: ./loony book <dry-run|load|reload|import|organize> [args]" >&2; exit 2 ;;
   esac
 }
@@ -382,6 +386,7 @@ case "$cmd" in
   migrate) npm_in backend migrate ;;
   editor) cmd_editor "$@" ;;
   book) cmd_book "$@" ;;
+  unmangle) exec "$ROOT/scripts/unmangle.sh" "$@" ;;
   images) cmd_images "$@" ;;
   help | -h | --help) usage ;;
   *)

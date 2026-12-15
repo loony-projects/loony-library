@@ -13,6 +13,13 @@
     "tools/md-code-unmangler"
   ],
   "scripts": {
-    "test": "npm test --workspaces --if-present"
+    "test": "npm test --workspaces --if-present",
+    "book": "scripts/book.sh",
+    "book:dry-run": "scripts/book.sh dry-run",
+    "book:load": "scripts/book.sh load",
+    "book:reload": "scripts/book.sh reload",
+    "book:organize": "scripts/book.sh organize",
+    "book:import": "scripts/book.sh import",
+    "unmangle": "scripts/unmangle.sh"
   }
 }
