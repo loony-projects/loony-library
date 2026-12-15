@@ -30,13 +30,17 @@ test("read a book: library, book, chapter, section, code block, search", async (
   // The LaTeX source stays only in KaTeX's hidden MathML annotation, without its $ signs.
   expect(await page.locator(".reading").innerText()).not.toContain("$\\frac");
 
-  // Search this book, open the result.
-  await page.getByLabel("Search this book").fill("zanzibarquux");
-  const result = page.getByRole("button", { name: /zanzibarquux/ });
+  // Search this book, open the first result with the keyboard: the matching
+  // passage is outlined and the word highlighted.
+  const search = page.getByRole("combobox", { name: "Search this book" });
+  await search.fill("zanzibarquux");
+  const result = page.getByRole("option", { name: /zanzibarquux/ });
   await expect(result).toBeVisible();
+  await expect(result).toHaveAttribute("aria-selected", "true");
   await expect(result.locator("mark")).toHaveText(/zanzibarquux/i);
-  await result.dispatchEvent("mousedown");
-  await expect(page.getByText(/rare word zanzibarquux/)).toBeVisible();
+  await search.press("Enter");
+  await expect(page.locator(".search-target")).toContainText(/rare word zanzibarquux/);
+  expect(await page.evaluate(() => CSS.highlights.get("search-match")?.size)).toBeGreaterThan(0);
 });
 
 test("library search finds a passage and opens it", async ({ page }) => {

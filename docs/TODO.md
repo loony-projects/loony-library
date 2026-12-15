@@ -134,8 +134,8 @@ need extending.
   (`asyncio.gather`, `Arc::clone`, `useEffect`).
 - [ ] **P2** Filters: this book / chapter / category, prose only / code
   only, language of code.
-- [ ] **P2** Search-as-you-type with keyboard navigation of results.
-- [ ] **P2** Jump to the matched block in the section, highlighted.
+- [x] **P2** Search-as-you-type with keyboard navigation of results.
+- [x] **P2** Jump to the matched block in the section, highlighted.
 - [ ] **P3** Language-aware stemming per book (`english`, `simple` for Bodo).
 - [ ] **P3** Semantic search with embeddings (pgvector), shared with the AI
   features below.

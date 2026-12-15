@@ -547,6 +547,33 @@
   color: var(--mark-foreground);
 }
 
+/* The words a search matched, in the section opened from its result
+   (lib/jump.js), and a brief outline around the matching block. */
+::highlight(search-match) {
+  background: color-mix(in oklch, var(--primary) 22%, transparent);
+  color: var(--foreground);
+}
+.search-target {
+  border-radius: 4px;
+  animation: search-target 2.6s ease-out;
+}
+@keyframes search-target {
+  0%,
+  45% {
+    box-shadow: 0 0 0 6px color-mix(in oklch, var(--primary) 18%, transparent);
+    background: color-mix(in oklch, var(--primary) 7%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 6px transparent;
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-target {
+    animation: none;
+  }
+}
+
 body.resizing-sidebar {
   cursor: col-resize;
   user-select: none;

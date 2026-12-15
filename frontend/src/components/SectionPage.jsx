@@ -15,7 +15,7 @@ import { formatDate, langAttr } from "@/lib/format";
 import Block from "./Blocks";
 import { OnThisPageAside, OnThisPageMenu } from "./OnThisPage";
 import { subheadingsOf } from "@/lib/headings";
-import { holdInView } from "@/lib/jump";
+import { highlightTerms, holdInView } from "@/lib/jump";
 import MarkdownEditor from "./MarkdownEditor";
 import ReadingSkeleton from "./common/ReadingSkeleton";
 import { EmptyState, ErrorState } from "./common/States";
@@ -101,6 +101,27 @@ function SectionContent() {
     const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
     return el ? holdInView(el) : undefined;
   }, [loadedId, location.hash]);
+
+  // Opened from a search result (state.match: the matching block and the
+  // words that matched): scroll to that block, flash it, and highlight the
+  // words in the section until the reader leaves it.
+  const match = location.state?.match;
+  useEffect(() => {
+    if (!loadedId || !match || editing) return undefined;
+    const root = document.querySelector(".section-content");
+    const unhighlight = highlightTerms(root, match.terms ?? [], "search-match");
+    const target = match.blockId && root?.querySelector(`[data-block="${CSS.escape(match.blockId)}"]`)?.firstElementChild;
+    if (!target) return unhighlight;
+    const release = holdInView(target, { block: "center" });
+    target.classList.add("search-target");
+    const unflash = setTimeout(() => target.classList.remove("search-target"), 2600);
+    return () => {
+      release();
+      unhighlight();
+      clearTimeout(unflash);
+      target.classList.remove("search-target");
+    };
+  }, [loadedId, match, editing]);
 
   if (error)
     return <ErrorState title="Couldn’t load this section" message={error} />;
@@ -286,7 +307,11 @@ function SectionContent() {
       ) : (
         <div lang={lang} className="section-content reading">
           {blocks.map((block) => (
-            <Block key={block.id} block={block} anchor={anchors.get(block.id)} />
+            // display: contents - no box, so layout and margins are unchanged;
+            // data-block lets a search result find its block.
+            <div key={block.id} data-block={block.id} className="contents">
+              <Block block={block} anchor={anchors.get(block.id)} />
+            </div>
           ))}
         </div>
       )}

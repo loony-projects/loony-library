@@ -32,6 +32,8 @@ export default function ContentResults({ query, results, loading }) {
             <li key={r.section_id}>
               <Link
                 to={`/${r.book_slug}/sections/${r.section_id}`}
+                // Jump to the matching passage and highlight the words (SectionPage).
+                state={r.block_id ? { match: { blockId: r.block_id, terms: r.terms } } : undefined}
                 className="group flex h-full flex-col rounded-lg border bg-card p-5 transition-[border-color,box-shadow] duration-200 outline-none hover:border-input hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring"
               >
                 <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">

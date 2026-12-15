@@ -157,10 +157,12 @@ test("API integration in isolated schema", async () => {
       (await call("GET", `/sections/${sid}`)).data.blocks[0].content.text,
       "Unique search content",
     );
-    assert.equal(
-      (await call("GET", "/search?q=Unique")).data.results.length,
-      1,
-    );
+    // Both searches point at the matching block and the words to highlight.
+    const [hit] = (await call("GET", "/search?q=Unique")).data.results;
+    const blockId = (await call("GET", `/sections/${sid}`)).data.blocks[0].id;
+    assert.deepEqual([hit.block_id, hit.terms], [blockId, ["unique"]]);
+    const [bookHit] = (await call("GET", `/books/${slug}/search?q=searching`)).data.results;
+    assert.deepEqual([bookHit.block_id, bookHit.terms], [blockId, ["search"]]);
     assert.equal(
       (await call("GET", "/discover")).data.books[0].authors.length,
       2,

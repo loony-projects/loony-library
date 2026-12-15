@@ -1,6 +1,6 @@
 import { imageStore } from "./imageStore.js";
 import { imageType } from "./imageType.js";
-import { HEADLINE_OPTIONS, plainSnippet } from "./searchSnippet.js";
+import { HEADLINE_OPTIONS, matchedTerms, plainSnippet } from "./searchSnippet.js";
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import multer from "multer";
@@ -109,7 +109,7 @@ r.get(
          where (${publishedSQL} or $2)
        ),
        text_hits as (
-         select distinct on (v.id) v.id, cb.content->>'text' as text, ts_rank(cb.tsv, query.q) as rank
+         select distinct on (v.id) v.id, cb.id as block_id, cb.content->>'text' as text, ts_rank(cb.tsv, query.q) as rank
          from content_blocks cb join visible v on v.id = cb.section_id cross join query
          where cb.tsv @@ query.q
          order by v.id, rank desc
@@ -117,7 +117,7 @@ r.get(
        title_hits as (
          select id from visible where title ilike '%' || $1 || '%'
        )
-       select v.id section_id, v.title, v.book_slug, v.book_title,
+       select v.id section_id, t.block_id, v.title, v.book_slug, v.book_title,
               (coalesce(t.rank, 0) + case when th.id is not null then 1 else 0 end)
                 -- contents and index pages mention everything: rank them last
                 * case when v.role in ('toc', 'index') then 0.1 else 1 end as score,
@@ -131,7 +131,12 @@ r.get(
        limit 50`,
       [q, req.user?.role === "editor", HEADLINE_OPTIONS],
     );
-    for (const row of rows) row.snippet = plainSnippet(row.snippet);
+    // block_id and terms (the matched words) let the reader jump to the
+    // passage and highlight them; a title-only match has neither.
+    for (const row of rows) {
+      row.terms = matchedTerms(row.snippet);
+      row.snippet = plainSnippet(row.snippet);
+    }
     res.json({ results: rows });
   }),
 );
