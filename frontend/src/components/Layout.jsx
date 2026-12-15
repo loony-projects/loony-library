@@ -498,7 +498,16 @@ export default function Layout() {
 
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent side="left" className="bg-background p-0">
+        <SheetContent
+          side="left"
+          className="bg-background p-0"
+          // Focus the drawer, not its search box: on a phone that would pop
+          // up the keyboard over the contents. "/" still focuses the search.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            e.currentTarget.focus();
+          }}
+        >
           <SheetTitle className="sr-only">Contents</SheetTitle>
           <SheetDescription className="sr-only">Book navigation</SheetDescription>
           <BookSidebar {...sidebarProps} onNavigate={() => setDrawerOpen(false)} />

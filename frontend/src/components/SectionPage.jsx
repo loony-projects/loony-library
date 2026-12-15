@@ -13,6 +13,8 @@ import { api } from "../api";
 import { blocksToMarkdown } from "../markdown";
 import { formatDate, langAttr } from "@/lib/format";
 import Block from "./Blocks";
+import ImageLightbox from "./ImageLightbox";
+import { imageFromClick } from "@/lib/images";
 import { OnThisPageAside, OnThisPageMenu } from "./OnThisPage";
 import { subheadingsOf } from "@/lib/headings";
 import { highlightTerms, holdInView } from "@/lib/jump";
@@ -65,6 +67,8 @@ function SectionContent() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(Boolean(location.state?.autoEdit));
+  // The image being shown enlarged (click or Enter on one in the text).
+  const [zoomed, setZoomed] = useState(null);
 
   useEffect(() => {
     setData(null);
@@ -305,7 +309,14 @@ function SectionContent() {
           }
         />
       ) : (
-        <div lang={lang} className="section-content reading">
+        <div
+          lang={lang}
+          className="section-content reading"
+          onClick={(e) => {
+            const image = imageFromClick(e);
+            if (image) setZoomed(image);
+          }}
+        >
           {blocks.map((block) => (
             // display: contents - no box, so layout and margins are unchanged;
             // data-block lets a search result find its block.
@@ -339,6 +350,7 @@ function SectionContent() {
           </ul>
         </nav>
       )}
+      <ImageLightbox image={zoomed} onClose={() => setZoomed(null)} />
       <Annotations id={id} />
       <SectionNavigation id={id} slug={bookSlug} toc={toc} lang={lang} />
     </article>

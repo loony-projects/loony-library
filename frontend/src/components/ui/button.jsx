@@ -20,11 +20,12 @@ const buttonVariants = cva(
         link: "h-auto px-0 text-primary underline-offset-4 hover:underline",
       },
       size: {
-        sm: "h-8 gap-1.5 px-3 text-[13px]",
-        default: "h-9 px-4",
+        // Touch screens get larger targets (pointer-coarse).
+        sm: "h-8 gap-1.5 px-3 text-[13px] pointer-coarse:h-10",
+        default: "h-9 px-4 pointer-coarse:h-11",
         lg: "h-11 px-6 text-[15px]",
-        icon: "size-9",
-        "icon-sm": "size-8",
+        icon: "size-9 pointer-coarse:size-11",
+        "icon-sm": "size-8 pointer-coarse:size-10",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

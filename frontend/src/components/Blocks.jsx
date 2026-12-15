@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, WrapText } from "lucide-react";
 import { api } from "../api";
 import { highlightCode } from "../highlight";
 import { renderBlock, renderInline } from "../renderMarkdown";
@@ -29,12 +29,24 @@ function ListBlock({ content }) {
   );
 }
 
+// Clicking it (or Enter / Space, it's focusable) shows it enlarged - see
+// ImageLightbox, opened by the section page.
 function ImageBlock({ content }) {
+  const alt = content.alt || content.caption || "";
   return (
     <figure className="block-image">
       <img
         src={api.imageUrl(content.src)}
-        alt={content.alt || content.caption || ""}
+        alt={alt}
+        tabIndex={0}
+        role="button"
+        aria-label={alt ? `Enlarge image: ${alt}` : "Enlarge image"}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.currentTarget.click();
+          }
+        }}
       />
       {content.caption && <figcaption>{content.caption}</figcaption>}
     </figure>
@@ -72,13 +84,39 @@ function CodeBlock({ content }) {
   // block is fine for colours but too unreliable to print.
   const given = content.language || content.lang;
   const label = given ? LANGUAGE_NAMES[given.toLowerCase()] ?? given : null;
+  // Lines too long for the column scroll sideways; on a narrow screen that
+  // hides most of them, so offer wrapping instead.
+  const pre = useRef(null);
+  const [overflows, setOverflows] = useState(false);
+  const [wrap, setWrap] = useState(false);
+  useEffect(() => {
+    const el = pre.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const check = () => setOverflows(el.scrollWidth > el.clientWidth + 1);
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return (
     <figure className="block-code-frame">
       <div className="block-code-bar">
         <span className="block-code-lang">{label}</span>
-        <CopyButton text={content.code} />
+        <span className="block-code-actions">
+          {(overflows || wrap) && (
+            <button
+              type="button"
+              className="block-code-copy"
+              aria-pressed={wrap}
+              onClick={() => setWrap((v) => !v)}
+            >
+              <WrapText aria-hidden="true" />
+              {wrap ? "Unwrap" : "Wrap"}
+            </button>
+          )}
+          <CopyButton text={content.code} />
+        </span>
       </div>
-      <pre className="block-code">
+      <pre ref={pre} className={wrap ? "block-code block-code-wrapped" : "block-code"}>
         <code
           className={`hljs language-${language}`}
           dangerouslySetInnerHTML={{ __html: html }}

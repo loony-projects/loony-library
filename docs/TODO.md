@@ -111,14 +111,16 @@ need extending.
 ### Layout and comfort
 - [ ] **P2** Focus mode: hide sidebar and chrome, centered text.
 - [ ] **P2** Adjustable content width.
-- [ ] **P2** Image lightbox (zoom diagrams).
+- [x] Image lightbox: click or press Enter on a figure to enlarge it; click
+  again for its actual size.
 - [ ] **P2** Sepia and high-contrast themes alongside the existing presets.
 - [ ] **P3** Two-column layout on wide screens (text + code side by side).
 - [ ] **P3** Text-to-speech for prose (Web Speech API), skipping code.
 
 ### Mobile and offline
-- [ ] **P2** Mobile layout pass: drawer sidebar, larger touch targets, code
-  blocks that scroll without breaking the page.
+- [x] Mobile layout pass: drawer sidebar (no keyboard pop-up on open),
+  larger touch targets on touch screens, edge-to-edge code blocks with a
+  Wrap toggle for long lines.
 - [ ] **P2** PWA: installable, offline reading of downloaded books (service
   worker + IndexedDB).
 - [ ] **P3** Swipe between sections.

@@ -386,6 +386,36 @@
     width: 0.85rem;
     height: 0.85rem;
   }
+  .reading .block-code-actions {
+    display: inline-flex;
+    gap: 0.25rem;
+  }
+  .reading .block-code-wrapped {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  @media (pointer: coarse) {
+    .reading .block-code-copy {
+      min-height: 2.25rem;
+      padding-inline: 0.6rem;
+    }
+  }
+  /* Phones: code runs to the screen edges (main has 1.25rem padding) and
+     sits a little tighter, so more of each line fits. */
+  @media screen and (max-width: 639px) {
+    .reading .block-code-frame {
+      margin-inline: -1.25rem;
+      border-inline: 0;
+      border-radius: 0;
+    }
+    .reading .block-code-frame .block-code {
+      padding-inline: 1.25rem;
+      font-size: 0.74em;
+    }
+    .reading .block-code-bar {
+      padding-left: 1.25rem;
+    }
+  }
   @media print {
     .reading .block-code-bar { display: none; }
   }
@@ -432,6 +462,17 @@
     max-width: 100%;
     height: auto;
     border-radius: calc(var(--radius) - 2px);
+  }
+  /* Images in a section open enlarged (ImageLightbox), unless they're links. */
+  .section-content img {
+    cursor: zoom-in;
+  }
+  .section-content a img {
+    cursor: pointer;
+  }
+  .section-content img:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
   }
   .reading figcaption {
     margin-top: 0.7em;
