@@ -396,6 +396,7 @@ r.get(
     res.json(rows[0]);
   }),
 );
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function saveDraft(req, res) {
   if (typeof req.body.markdown !== "string") throw fail("Markdown required");
   const db = await pool.connect();
@@ -406,16 +407,36 @@ async function saveDraft(req, res) {
       [req.params.id],
     );
     if (!rows.length) throw fail("Section not found", 404);
-    await db.query(
-      "insert into revisions(section_id,user_id,title,blocks,markdown) values($1,$2,$3,'[]'::jsonb,$4)",
-      [req.params.id, req.user.id, rows[0].title, req.body.markdown],
-    );
+    // Autosave (`replace_revision`: the entry the editor's previous autosave
+    // wrote) updates that entry instead of adding one, so the history keeps
+    // one entry per editing session plus every explicit Save. Only while it
+    // is still the section's latest entry, by the same editor, and a draft
+    // (not a publish snapshot); otherwise a new entry is written.
+    const replace = req.body.replace_revision;
+    let revision = null;
+    if (typeof replace === "string" && UUID.test(replace)) {
+      const updated = await db.query(
+        `update revisions set markdown=$4, title=$5, created_at=now()
+          where id=$1 and section_id=$2 and user_id=$3 and markdown is not null
+            and id=(select id from revisions where section_id=$2 order by created_at desc limit 1)
+        returning id`,
+        [replace, req.params.id, req.user.id, req.body.markdown, rows[0].title],
+      );
+      revision = updated.rows[0]?.id ?? null;
+    }
+    if (!revision) {
+      const inserted = await db.query(
+        "insert into revisions(section_id,user_id,title,blocks,markdown) values($1,$2,$3,'[]'::jsonb,$4) returning id",
+        [req.params.id, req.user.id, rows[0].title, req.body.markdown],
+      );
+      revision = inserted.rows[0].id;
+    }
     await db.query("update sections set draft_markdown=$2 where id=$1", [
       req.params.id,
       req.body.markdown,
     ]);
     await db.query("commit");
-    res.json({ ok: true });
+    res.json({ ok: true, revision_id: revision });
   } catch (e) {
     await db.query("rollback");
     throw e;

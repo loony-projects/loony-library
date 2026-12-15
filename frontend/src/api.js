@@ -55,7 +55,27 @@ async function postForm(path, formData) {
   return res.json();
 }
 
+// A section's draft. Returns { revision_id }, the history entry written;
+// pass it back as replaceRevision to update that entry instead (autosave).
+// keepalive lets a last save finish while the page unloads (bodies up to
+// 64 KB; past that the browser drops it, and beforeunload warned instead).
+async function saveDraft(sectionId, markdown, { replaceRevision = null, keepalive = false } = {}) {
+  const res = await fetch(`${API_URL}/api/sections/${sectionId}/draft`, {
+    credentials: "include",
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ markdown, replace_revision: replaceRevision }),
+    keepalive,
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.error || `Request failed (${res.status})`);
+  }
+  return res.json();
+}
+
 export const api = {
+  saveDraft,
   get,
   post,
   put,

@@ -191,6 +191,24 @@ test("API integration in isolated schema", async () => {
       (await call("GET", `/sections/${sid}`)).data.section.draft_markdown,
       undefined,
     );
+    // Autosave: each save names the entry it wrote; an autosave naming the
+    // previous one updates it instead of adding to the history, but only
+    // while it is still the latest entry.
+    const historyLength = async () =>
+      (await call("GET", `/sections/${sid}/revisions`, undefined, cookie)).data.revisions.length;
+    const save = async (markdown, replace_revision) =>
+      (await call("PUT", `/sections/${sid}/draft`, { markdown, replace_revision }, cookie)).data.revision_id;
+    const before = await historyLength();
+    const auto = await save("Changed draft, typing");
+    assert.equal(await save("Changed draft, typing more", auto), auto);
+    assert.equal(await historyLength(), before + 1);
+    const editorView = (await call("GET", `/sections/${sid}/editor`, undefined, cookie)).data;
+    assert.equal(editorView.draft_markdown, "Changed draft, typing more");
+    const manual = await save("Changed draft");
+    assert.notEqual(manual, auto);
+    assert.notEqual(await save("Changed draft", auto), auto, "no longer the latest entry");
+    assert.ok(await save("Changed draft", "not-a-uuid"));
+    assert.equal(await historyLength(), before + 4);
     // A published book with an unpublished change is still in progress.
     [draftBook] = (await call("GET", "/drafts", undefined, cookie)).data.books;
     assert.deepEqual(

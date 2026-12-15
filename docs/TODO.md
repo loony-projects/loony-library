@@ -213,6 +213,9 @@ need extending.
 - [x] **P2** Drafts page (`/drafts`): unpublished books and published books
   with unpublished changes or sections, most recently edited first, with
   "Continue editing" into the section edited last.
+- [x] **P2** Editor autosave: a pause in typing saves the draft (one history
+  entry per editing session; "Save version" adds its own), and closing,
+  reloading or going Back saves what's left.
 - [ ] **P2** Upload a book from the browser (zip of `markdown/`), run the
   dry-run, show the outline, then publish.
 - [ ] **P2** Bulk actions: publish/unpublish/delete several books.

@@ -162,9 +162,16 @@ const previewMarked = new Marked({
  * Save persists but never closes the editor - "dirty" is tracked against
  * the last *saved* text, not the original initialValue, so Save correctly
  * disables itself again right after saving instead of staying enabled
- * forever. Closing (X / Esc) is the only way to leave, and only confirms
- * when there's something newer than the last save to lose.
+ * forever.
+ *
+ * Autosave: a pause in typing saves the draft. Autosaves in one session
+ * keep updating a single history entry (onSave's replaceRevision); Save
+ * (Ctrl+S) always adds its own. Closing (X / Esc) saves first; leaving the
+ * page or the route sends a last save with keepalive, and the browser
+ * warns before unloading while something is unsaved.
  */
+const AUTOSAVE_DELAY = 2000;
+const AUTOSAVE_RETRY_DELAY = 15000;
 export default function MarkdownEditor({
   title,
   initialValue,
@@ -173,12 +180,95 @@ export default function MarkdownEditor({
 }) {
   const [text, setText] = useState(initialValue);
   const [savedText, setSavedText] = useState(initialValue);
-  const [hasSavedOnce, setHasSavedOnce] = useState(false);
+  const [savedAt, setSavedAt] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const textareaRef = useRef(null);
   const dirty = text !== savedText;
+  // For the unload/unmount flush, which runs outside React's render.
+  const latest = useRef({ text: initialValue, saved: initialValue });
+  useEffect(() => {
+    latest.current.text = text;
+  }, [text]);
+  // The parent's onSave changes identity on every render; the effects below
+  // mustn't re-run (and flush) because of that.
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
+  // Whether the last save was an autosave: Save can still record it as a
+  // version of its own.
+  const [autosaved, setAutosaved] = useState(false);
+  // The history entry this session's autosaves update; an explicit Save
+  // clears it, so the next autosave starts a new entry after it.
+  const autosaveRevision = useRef(null);
+  // Saves run one at a time, in order.
+  const queue = useRef(Promise.resolve(true));
+
+  // Resolves to true once `snapshot` is saved (or already was).
+  const save = useCallback(
+    (snapshot, { autosave }) => {
+      queue.current = queue.current.then(async () => {
+        if (autosave && snapshot === latest.current.saved) return true;
+        setSaving(true);
+        setError(null);
+        try {
+          const d = await onSaveRef.current(snapshot, {
+            replaceRevision: autosave ? autosaveRevision.current : null,
+          });
+          autosaveRevision.current = autosave ? (d?.revision_id ?? null) : null;
+          latest.current.saved = snapshot;
+          setSavedText(snapshot);
+          setSavedAt(Date.now());
+          setAutosaved(autosave);
+          return true;
+        } catch (err) {
+          setError(autosave ? `Autosave failed: ${err.message}` : err.message);
+          return false;
+        } finally {
+          setSaving(false);
+        }
+      });
+      return queue.current;
+    },
+    [],
+  );
+
+  // Autosave after a pause in typing; after a failure, retry less often.
+  useEffect(() => {
+    if (!dirty || saving) return undefined;
+    const timer = setTimeout(
+      () => save(text, { autosave: true }),
+      error ? AUTOSAVE_RETRY_DELAY : AUTOSAVE_DELAY,
+    );
+    return () => clearTimeout(timer);
+  }, [text, dirty, saving, error, save]);
+
+  // Leaving without closing (reload, tab closed, Back): send what's unsaved.
+  useEffect(() => {
+    const unsaved = () => latest.current.text !== latest.current.saved;
+    const flush = () => {
+      if (!unsaved()) return;
+      onSaveRef.current(latest.current.text, {
+        replaceRevision: autosaveRevision.current,
+        keepalive: true,
+      }).catch(() => {});
+      latest.current.saved = latest.current.text;
+    };
+    const warn = (e) => {
+      if (!unsaved()) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -189,10 +279,13 @@ export default function MarkdownEditor({
     };
   }, []);
 
-  const requestCancel = useCallback(() => {
-    if (dirty && !window.confirm("Discard unsaved changes?")) return;
+  const requestCancel = useCallback(async () => {
+    if (dirty && !(await save(text, { autosave: true }))) {
+      if (!window.confirm("Your latest changes couldn’t be saved. Close and lose them?")) return;
+      latest.current.saved = latest.current.text; // don't retry on unmount
+    }
     onCancel();
-  }, [dirty, onCancel]);
+  }, [dirty, save, text, onCancel]);
 
   const dialogRef = useDialog(requestCancel);
 
@@ -210,19 +303,7 @@ export default function MarkdownEditor({
     [text],
   );
 
-  const handleSave = useCallback(async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(text);
-      setSavedText(text);
-      setHasSavedOnce(true);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  }, [text, onSave]);
+  const handleSave = useCallback(() => save(text, { autosave: false }), [save, text]);
 
   const handleKeyDown = useCallback(
     (e) => {
@@ -283,10 +364,12 @@ export default function MarkdownEditor({
             <span
               className={cn(
                 "size-1.5 rounded-full",
-                dirty ? "bg-warning" : hasSavedOnce ? "bg-success" : "bg-border",
+                error ? "bg-destructive" : dirty || saving ? "bg-warning" : savedAt ? "bg-success" : "bg-border",
               )}
             />
-            {dirty ? "Unsaved changes" : hasSavedOnce ? "Saved" : "No changes"}
+            <span aria-live="polite">
+              {saving ? "Saving…" : dirty ? "Unsaved changes" : savedAt ? "All changes saved" : "No changes"}
+            </span>
             <span aria-hidden>·</span>
             <span className="tabular-nums">{wordCount(text)} words</span>
           </p>
@@ -311,10 +394,11 @@ export default function MarkdownEditor({
             type="button"
             size="sm"
             onClick={handleSave}
-            disabled={saving || !dirty}
+            disabled={saving || !(dirty || autosaved)}
+            title="Keep this text as a version in the history (Ctrl+S)"
           >
             {saving && <Loader2 className="animate-spin" />}
-            {saving ? "Saving…" : "Save draft"}
+            Save version
           </Button>
         </div>
       </header>

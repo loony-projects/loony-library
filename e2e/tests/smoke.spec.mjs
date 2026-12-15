@@ -138,3 +138,34 @@ test("drafts: a saved, unpublished change is listed and reopens in the editor", 
   await expect(page).toHaveURL(new RegExp(`/sections/${section.id}`));
   await expect(page.getByRole("textbox", { name: "Section Markdown" })).toContainText("A change that isn't published yet.");
 });
+
+test("autosave: a pause in typing saves the draft, one history entry per session", async ({ page, context }) => {
+  await signInAsEditor(context, "autosave@e2e.test");
+  const { chapters } = await (await page.request.get("/api/books/e2e-test-book/toc")).json();
+  const section = chapters.flatMap((c) => c.sections)[1];
+  const draftOf = async () => (await (await page.request.get(`/api/sections/${section.id}/editor`)).json()).draft_markdown;
+  const historyLength = async () =>
+    (await (await page.request.get(`/api/sections/${section.id}/revisions`)).json()).revisions.length;
+  const before = await historyLength();
+
+  await page.goto(`/e2e-test-book/sections/${section.id}`);
+  await page.getByRole("button", { name: "Edit" }).click();
+  const editor = page.getByRole("textbox", { name: "Section Markdown" });
+  await editor.press("End");
+  await editor.pressSequentially(" First pause.");
+  await expect(page.getByText("All changes saved")).toBeVisible({ timeout: 10_000 });
+  await editor.pressSequentially(" Second pause.");
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await expect(page.getByText("All changes saved")).toBeVisible({ timeout: 10_000 });
+  expect(await draftOf()).toMatch(/First pause\. Second pause\.$/);
+  expect(await historyLength()).toBe(before + 1);
+
+  // Save version keeps a version of its own.
+  await page.getByRole("button", { name: "Save version" }).click();
+  await expect.poll(historyLength).toBe(before + 2);
+
+  // Leaving with Back before the pause is up still saves.
+  await editor.pressSequentially(" Then away.");
+  await page.goBack();
+  await expect.poll(draftOf).toMatch(/Then away\.$/);
+});

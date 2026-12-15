@@ -136,11 +136,17 @@ function SectionContent() {
   // Saving persists but doesn't leave the editor - see MarkdownEditor's own
   // save/close split. Keep data.blocks in sync so the read view is current
   // whenever the user does close it.
-  async function handleSave(markdown) {
-    await api.put(`/api/sections/${id}/draft`, { markdown });
+  // Autosaves pass the entry they update (replaceRevision) and, when the
+  // page is going away, keepalive; returns { revision_id }.
+  async function handleSave(markdown, options) {
+    const saved = await api.saveDraft(id, markdown, options);
     setDraft(markdown);
-    const history = await api.get(`/api/sections/${id}/revisions`);
-    setRevisions(history.revisions);
+    if (!options?.keepalive)
+      api
+        .get(`/api/sections/${id}/revisions`)
+        .then((history) => setRevisions(history.revisions))
+        .catch(() => {});
+    return saved;
   }
 
   async function publish() {
