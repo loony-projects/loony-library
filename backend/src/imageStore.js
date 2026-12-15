@@ -32,6 +32,7 @@ const TYPES = {
   ".webp": "image/webp",
   ".svg": "image/svg+xml",
   ".avif": "image/avif",
+  ".json": "application/json",
 };
 export const contentType = (name) => TYPES[path.extname(name).toLowerCase()] || "application/octet-stream";
 
@@ -208,4 +209,9 @@ let store;
 // The store the settings name, made once.
 export function imageStore() {
   return (store ??= createImageStore());
+}
+// Tests put their own store in place (a temporary DiskStore), so nothing they
+// write reaches the real one.
+export function setImageStore(s) {
+  store = s;
 }

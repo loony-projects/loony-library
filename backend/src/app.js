@@ -86,6 +86,8 @@ app.get(/^\/(?!api\/|api$|images\/|covers\/)/, (req, res, next) =>
 app.use((req, res) => res.status(404).json({ error: "Not found" }));
 
 app.use((err, req, res, next) => {
+  // An upload over its limits (multer): the sender's mistake, said plainly.
+  if (err.name === "MulterError") return res.status(400).json({ error: err.message });
   console.error(err);
   res
     .status(err.status || 500)

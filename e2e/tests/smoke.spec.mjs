@@ -244,3 +244,44 @@ test("reading place: a #b- link flashes its paragraph; a section read to the end
   await expect(toc.getByRole("link", { name: new RegExp(section.title) }).getByLabel("Read")).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Progress through this section" })).toHaveAttribute("aria-valuenow", "100");
 });
+
+test("cover designer: a template and new words, saved as the book's cover image", async ({ page, context, request }) => {
+  await signInAsEditor(context, "covers@e2e.test");
+  const { ROOT } = await import("../env.mjs");
+  const fs = await import("node:fs/promises");
+  const path = await import("node:path");
+  const coverDir = path.join(ROOT, "backend", "data", "covers");
+  try {
+    await page.goto("/cover-designer/e2e-test-book");
+    await expect(page.getByRole("heading", { name: "Cover" })).toBeVisible();
+    const preview = page.getByRole("img", { name: "Cover preview" });
+    await expect(preview).toContainText("The Loony Test Book");
+
+    await page.getByRole("tab", { name: "Words" }).click();
+    await page.getByLabel("Title", { exact: true }).fill("Designed in a test");
+    await expect(preview).toContainText("Designed in a test");
+    await page.getByRole("tab", { name: "Template" }).click();
+    const dramatic = page.getByRole("button", { name: /Dramatic & technical/ });
+    await dramatic.click();
+    await expect(dramatic).toHaveAttribute("aria-pressed", "true");
+    await expect(preview).toContainText("Designed in a test"); // a template keeps the words
+
+    await page.getByRole("button", { name: "Save cover" }).click();
+    await expect(page.getByText("Cover saved")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeDisabled();
+
+    // The book now has that image: a 1200 x 1800 PNG.
+    const book = await (await request.get("/api/books/e2e-test-book")).json();
+    expect(book.cover_image).toMatch(/^e2e-test-book-[0-9a-f]{10}\.png$/);
+    const png = await (await request.get(`/covers/${book.cover_image}`)).body();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 1800]);
+
+    // Opening it again starts from the saved design.
+    await page.reload();
+    await page.getByRole("tab", { name: "Words" }).click();
+    await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Designed in a test");
+  } finally {
+    for (const f of await fs.readdir(coverDir).catch(() => []))
+      if (f.startsWith("e2e-test-book")) await fs.rm(path.join(coverDir, f));
+  }
+});

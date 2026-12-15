@@ -42,9 +42,11 @@ async function del(path) {
   }
 }
 
-async function postForm(path, formData) {
+const postForm = (path, formData) => sendForm("POST", path, formData);
+
+async function sendForm(method, path, formData) {
   const res = await fetch(`${API_URL}${path}`, {
-    method: "POST",
+    method,
     body: formData,
     credentials: "include",
   });
@@ -153,4 +155,8 @@ export const api = {
   symbols: (slug) => get(`/api/books/${slug}/symbols`),
   imageUrl: (path) => `${API_URL}/images/${path}`,
   coverUrl: (filename) => `${API_URL}/covers/${filename}`,
+  // { book, design }: the saved design (or null) and what an automatic one needs.
+  coverDesign: (slug) => get(`/api/books/${slug}/cover-design`),
+  // form: cover (the PNG) and design (JSON). Returns { cover_image }.
+  saveCover: (slug, form) => sendForm("PUT", `/api/books/${slug}/cover`, form),
 };

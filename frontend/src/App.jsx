@@ -4,6 +4,7 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import AuthorPage from "./components/AuthorPage";
 import ChapterPrint from "./components/ChapterPrint";
 import Drafts from "./components/Drafts";
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import Library from "./components/Library";
@@ -11,6 +12,9 @@ import Home from "./components/Home";
 import SectionPage from "./components/SectionPage";
 import GlossaryPage from "./components/GlossaryPage";
 import ImportHealth from "./components/ImportHealth";
+
+// Editors only, with its own fonts: loaded when opened.
+const CoverDesigner = lazy(() => import("./components/CoverDesigner"));
 
 export default function App() {
   return (
@@ -23,6 +27,14 @@ export default function App() {
             <Route path="/" element={<Library />} />
             {/* Static, so it wins over /:bookSlug. */}
             <Route path="/drafts" element={<Drafts />} />
+            <Route
+              path="/cover-designer/:bookSlug"
+              element={
+                <Suspense fallback={null}>
+                  <CoverDesigner />
+                </Suspense>
+              }
+            />
             <Route path="/:bookSlug" element={<Layout />}>
               <Route index element={<Home />} />
               <Route path="sections/:id" element={<SectionPage />} />

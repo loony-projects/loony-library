@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, Download, Heart, Loader2, Printer, Star } from "lucide-react";
+import { Bookmark, Download, Heart, Loader2, Palette, Printer, Star } from "lucide-react";
 import { api } from "../api";
 import { useAccount } from "./Account";
 import { formatLanguage, initials, langAttr, plural } from "@/lib/format";
@@ -152,8 +152,16 @@ function BookDetailsBody({ book, refresh }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex gap-5 border-b px-6 pb-6 pt-7 pr-12">
-        <div className="w-24 shrink-0">
+        <div className="grid w-24 shrink-0 content-start gap-2">
           <BookCover book={book} />
+          {editor && (
+            <Link
+              to={`/cover-designer/${book.slug}`}
+              className="inline-flex items-center justify-center gap-1 text-[12.5px] font-medium text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+            >
+              <Palette className="size-3.5" /> Design cover
+            </Link>
+          )}
         </div>
         <div className="min-w-0 pt-1">
           <h2 lang={langAttr(book.language)} className="font-serif text-2xl font-medium leading-tight tracking-tight">{book.title}</h2>

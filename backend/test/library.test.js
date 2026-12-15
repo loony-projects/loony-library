@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import pg from "pg";
 import "dotenv/config";
 import { randomBytes } from "node:crypto";
@@ -498,6 +500,39 @@ test("API integration in isolated schema", async () => {
     assert.equal((await call("GET", "/activity", undefined, rc)).status, 403);
     await call("POST", "/auth/logout", {}, rc);
     assert.equal((await call("GET", "/me", undefined, rc)).status, 401);
+
+    // Covers: a designed cover is saved with its design, under a name that
+    // changes with its bytes. Into a throwaway disk store, never the real one.
+    const coverDir = await fs.mkdtemp(path.join(os.tmpdir(), "covers-test-"));
+    const { DiskStore, setImageStore } = await import("../src/imageStore.js");
+    setImageStore(new DiskStore(coverDir));
+    try {
+      const empty = (await call("GET", `/books/${slug}/cover-design`)).data;
+      assert.deepEqual([empty.book.slug, empty.design], [slug, null]);
+      const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      const upload = async (bytes, design, who = cookie) => {
+        const form = new FormData();
+        if (design !== undefined) form.append("design", design);
+        form.append("cover", new Blob([bytes]), "cover.png");
+        const res = await fetch(`${base}/api/books/${slug}/cover`, { method: "PUT", body: form, headers: who ? { Cookie: who } : {} });
+        return { status: res.status, data: await res.json() };
+      };
+      const saved = await upload(png, JSON.stringify({ title: "Mine", preset: "modern" }));
+      assert.equal(saved.status, 200);
+      assert.match(saved.data.cover_image, new RegExp(`^${slug}-[0-9a-f]{10}\\.png$`));
+      assert.deepEqual(await fs.readFile(path.join(coverDir, "covers", saved.data.cover_image)), png);
+      assert.equal((await call("GET", `/books/${slug}`)).data.cover_image, saved.data.cover_image);
+      const again = (await call("GET", `/books/${slug}/cover-design`)).data;
+      assert.deepEqual([again.design.title, again.book.cover_image], ["Mine", saved.data.cover_image]);
+      // A different image gets a different name, so a cached cover isn't shown.
+      assert.notEqual((await upload(Buffer.concat([png, Buffer.from([4])]), "{}")).data.cover_image, saved.data.cover_image);
+      assert.equal((await upload(Buffer.from("not an image"), "{}")).status, 400);
+      assert.equal((await upload(png, "[1]")).status, 400);
+      assert.equal((await upload(png, undefined)).status, 400);
+      assert.equal((await upload(png, "{}", null)).status, 403);
+    } finally {
+      await fs.rm(coverDir, { recursive: true, force: true });
+    }
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     await pool.end();

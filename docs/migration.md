@@ -331,6 +331,38 @@ its position when the chapter has as many sections as before; reader data
 of a section that's gone moves to its chapter's start (or the book's) and is
 counted in the report. A published book stays published.
 
+### Covers
+
+A deployed book gets a designed cover: `./loony book load` and
+`./loony book import --apply` finish by running `./loony covers`, which
+gives every book without a cover one (`--no-cover` skips it; if drawing
+fails, the load still stands - run `./loony covers` again). The design comes
+from the book's own record, never invented text
+(`frontend/src/lib/coverDesign.js`):
+
+- the title splits into title and subtitle at a colon or a closing
+  bracket (`सानखान्थि (Mathematics)`), and a dash part (`— Class 6`) goes on
+  the top line, else the series or the category;
+- the category picks the template (Bodo textbooks and glossaries: academic;
+  literature and grammar: classic; computing: modern, dramatic, academic
+  or classic), and the series (else the slug) picks the palette and motif -
+  so Science Class 6-10 look alike, and a book always gets the same cover;
+- author, then edition, publisher and year at the foot.
+
+Headless Chromium (Playwright's, from `./loony install`) draws it at
+1200 x 1800 into the image store as `covers/<slug>-<hash>.png`, with the
+design beside it as `covers/<slug>.design.json`. A book that has a cover
+is never redrawn unless asked (`./loony covers --force <slug>`);
+`./loony covers --out DIR` writes PNGs to a folder only, to look first.
+`reload` keeps the cover.
+
+Editors change a cover in the app: **Design cover** under the cover in a
+book's details, or `/cover-designer/<slug>` - templates, words, type,
+colours, artwork (or their own picture), frame. Saving draws the PNG in the
+browser and replaces the cover. The Docker image has no Chromium, so the
+compose `import` service doesn't draw covers; run `./loony covers` where
+Playwright is installed.
+
 ## Verified against the real source
 
 Books in `~/.output` with contents-page-only parsing:

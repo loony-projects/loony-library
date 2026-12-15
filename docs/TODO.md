@@ -179,8 +179,10 @@ need extending.
 
 ## 5. Library and discovery
 
-- [ ] **P2** Book covers: extract the first page image at import, editable
-  afterwards.
+- [x] **P2** Book covers: a designed cover at deploy (`./loony covers`,
+  from the book's record), editable in the app's cover designer.
+- [ ] **P3** Covers from the book itself: offer its first page image (a
+  scanned cover) in the designer.
 - [ ] **P2** Book landing page: description, table of contents, stats
   (chapters, pages, code listings), "start reading" / "continue".
 - [ ] **P2** Collections / learning paths ("Rust from zero": Comprehensive

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { publishedSQL } from "../features.js";
 import { imageType } from "../imageType.js";
 import { imageStore } from "../imageStore.js";
@@ -185,6 +186,67 @@ router.get("/books/:slug/toc", resolveBookId, async (req, res, next) => {
     }
 
     res.json({ chapters: [...byChapter.values()] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// The cover designer's starting point: the design saved with the current
+// cover (by `./loony covers` or an earlier save), or null, plus the book's
+// record for drawing a fresh automatic one (frontend/src/lib/coverDesign.js).
+router.get("/books/:slug/cover-design", resolveBookId, async (req, res, next) => {
+  try {
+    const {
+      rows: [book],
+    } = await pool.query(
+      `select b.slug, b.title, b.author, b.publisher, b.edition, b.published_year, b.series, b.volume, b.language, b.cover_image,
+              c.slug as category_slug, c.name as category_name
+         from books b left join categories c on c.id = b.category_id where b.id = $1`,
+      [req.bookId],
+    );
+    let design = null;
+    const saved = await imageStore().get("covers", `${book.slug}.design.json`);
+    if (saved) {
+      try {
+        design = JSON.parse(saved.toString("utf8"));
+      } catch {
+        /* unreadable: the designer starts afresh */
+      }
+    }
+    res.json({ book, design });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Saves a designed cover (editors only, like every write): the image the
+// designer drew, stored under a name that changes with its bytes (covers are
+// cached for a day), and the design beside it so it can be opened again.
+const uploadDesignedCover = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, fieldSize: 4 * 1024 * 1024, files: 1 },
+});
+router.put("/books/:slug/cover", resolveBookId, uploadDesignedCover.single("cover"), async (req, res, next) => {
+  try {
+    const ext = req.file && imageType(req.file.buffer);
+    if (!ext) return res.status(400).json({ error: "cover must be a PNG, JPEG or WebP image" });
+    let design = null;
+    try {
+      design = JSON.parse(req.body.design ?? "null");
+    } catch {
+      /* checked below */
+    }
+    if (!design || typeof design !== "object" || Array.isArray(design))
+      return res.status(400).json({ error: "design must be a JSON object" });
+
+    const {
+      rows: [{ slug }],
+    } = await pool.query("select slug from books where id = $1", [req.bookId]);
+    const name = `${slug}-${createHash("sha1").update(req.file.buffer).digest("hex").slice(0, 10)}.${ext}`;
+    await imageStore().put("covers", name, req.file.buffer);
+    await imageStore().put("covers", `${slug}.design.json`, Buffer.from(JSON.stringify(design)));
+    await pool.query("update books set cover_image = $2 where id = $1", [req.bookId, name]);
+    res.json({ cover_image: name });
   } catch (err) {
     next(err);
   }

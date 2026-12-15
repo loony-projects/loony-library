@@ -29,6 +29,11 @@
 #   migrate               Create the library schema on an empty database
 #   editor <email>        Give an account editor access (it must have signed
 #                         in once)
+#   covers [--dry-run] [--force] [--out DIR] [slug...]
+#                         Draw a designed cover (PNG, into the image store)
+#                         for every book without one, or for these slugs;
+#                         book load/import --apply run it. Editors change a
+#                         cover in the app: /cover-designer/<slug>
 #   images push [--dry-run]
 #                         Upload backend/data/images and covers to the
 #                         loony-s3 bucket in backend/.env (S3_*), skipping
@@ -391,6 +396,7 @@ case "$cmd" in
   book) cmd_book "$@" ;;
   unmangle) exec "$ROOT/scripts/unmangle.sh" "$@" ;;
   images) cmd_images "$@" ;;
+  covers) npm_in backend covers "$@" ;;
   help | -h | --help) usage ;;
   *)
     echo "unknown command '$cmd'" >&2

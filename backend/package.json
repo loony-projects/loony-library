@@ -11,7 +11,8 @@
     "migrate": "node scripts/migrate.js",
     "editor": "node scripts/editor.js",
     "test": "node --test test/*.test.js",
-    "images:push": "node scripts/pushImages.js"
+    "images:push": "node scripts/pushImages.js",
+    "covers": "node scripts/covers.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1169.0",
@@ -25,5 +26,8 @@
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "playwright": "^1.64.1"
   }
 }
