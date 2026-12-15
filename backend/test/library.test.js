@@ -130,6 +130,15 @@ test("API integration in isolated schema", async () => {
       200,
     );
     assert.equal((await call("GET", `/sections/${sid}`)).status, 404);
+    // Work in progress: an unpublished book, with the section just saved as
+    // the place to carry on from. Not for anonymous visitors.
+    assert.ok([401, 403].includes((await call("GET", "/drafts")).status));
+    let [draftBook] = (await call("GET", "/drafts", undefined, cookie)).data.books;
+    assert.deepEqual(
+      [draftBook.slug, draftBook.status, draftBook.changed_count, draftBook.last_edit.id, draftBook.last_edit.mine],
+      [slug, "draft", 1, sid, true],
+    );
+    assert.deepEqual(draftBook.sections.map((x) => [x.id, x.changed, x.published]), [[sid, true, false]]);
     await call(
       "PATCH",
       `/books/${slug}`,
@@ -182,6 +191,13 @@ test("API integration in isolated schema", async () => {
       (await call("GET", `/sections/${sid}`)).data.section.draft_markdown,
       undefined,
     );
+    // A published book with an unpublished change is still in progress.
+    [draftBook] = (await call("GET", "/drafts", undefined, cookie)).data.books;
+    assert.deepEqual(
+      [draftBook.status, draftBook.changed_count, draftBook.unpublished_count],
+      ["published", 1, 0],
+    );
+    assert.deepEqual(draftBook.sections.map((x) => [x.id, x.published]), [[sid, true]]);
     // Saved markdown goes through the book-import parser: fence meta and the
     // normalized language survive, and breaks/footnotes are stored as their
     // own block types instead of being dropped.
@@ -204,6 +220,11 @@ test("API integration in isolated schema", async () => {
     assert.equal(
       (await call("POST", `/sections/${rid}/publish`, {}, cookie)).status,
       200,
+    );
+    // Published sections drop off the list; the edited one stays.
+    assert.deepEqual(
+      (await call("GET", "/drafts", undefined, cookie)).data.books[0].sections.map((x) => x.id),
+      [sid],
     );
     const richBlocks = (await call("GET", `/sections/${rid}`)).data.blocks;
     assert.deepEqual(

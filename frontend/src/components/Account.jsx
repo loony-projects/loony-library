@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { FilePenLine, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api, API_URL } from "../api";
 import { initials } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -98,6 +99,14 @@ export default function AccountMenu() {
           </Badge>
         </div>
         <DropdownMenuSeparator />
+        {user.role === "editor" && (
+          <DropdownMenuItem asChild>
+            <Link to="/drafts">
+              <FilePenLine />
+              Drafts
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <a href={`${API_URL}/api/auth/account`}>
             <ShieldCheck />

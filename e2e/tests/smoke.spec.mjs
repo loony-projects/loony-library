@@ -3,6 +3,22 @@ import { test, expect } from "@playwright/test";
 // The fixture book (e2e/fixtures/e2e-book), loaded by prepare.mjs.
 const BOOK = "The Loony Test Book";
 
+// An editor session, as the loony-auth callback would create it.
+async function signInAsEditor(context, email) {
+  const { createHash, randomBytes } = await import("node:crypto");
+  const pg = (await import("pg")).default;
+  const { DATABASE_URL, SCHEMA, BASE_URL } = await import("../env.mjs");
+  const db = new pg.Client({ connectionString: DATABASE_URL, options: `-c search_path=${SCHEMA}` });
+  await db.connect();
+  const token = randomBytes(32).toString("hex");
+  const {
+    rows: [user],
+  } = await db.query("insert into users (auth_subject, email, name, role) values ($1, $2, 'Editor', 'editor') returning id", [randomBytes(8).toString("hex"), email]);
+  await db.query("insert into sessions values ($1, $2, now() + interval '1 hour')", [createHash("sha256").update(token).digest("hex"), user.id]);
+  await db.end();
+  await context.addCookies([{ name: "library_session", value: token, url: BASE_URL }]);
+}
+
 test("read a book: library, book, chapter, section, code block, search", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: new RegExp(BOOK) }).first().click();
@@ -88,19 +104,7 @@ test("editors see the book's import health; readers don't get the button", async
   await expect(page.getByRole("navigation", { name: "Table of contents" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Health/ })).toHaveCount(0);
 
-  // An editor session, as the loony-auth callback would create it.
-  const { createHash, randomBytes } = await import("node:crypto");
-  const pg = (await import("pg")).default;
-  const { DATABASE_URL, SCHEMA, BASE_URL } = await import("../env.mjs");
-  const db = new pg.Client({ connectionString: DATABASE_URL, options: `-c search_path=${SCHEMA}` });
-  await db.connect();
-  const token = randomBytes(32).toString("hex");
-  const {
-    rows: [user],
-  } = await db.query("insert into users (auth_subject, email, name, role) values ($1, 'editor@e2e.test', 'Editor', 'editor') returning id", [randomBytes(8).toString("hex")]);
-  await db.query("insert into sessions values ($1, $2, now() + interval '1 hour')", [createHash("sha256").update(token).digest("hex"), user.id]);
-  await db.end();
-  await context.addCookies([{ name: "library_session", value: token, url: BASE_URL }]);
+  await signInAsEditor(context, "editor@e2e.test");
 
   await page.goto("/e2e-test-book");
   await page.getByRole("link", { name: /Health/ }).click();
@@ -108,4 +112,29 @@ test("editors see the book's import health; readers don't get the button", async
   await expect(page.getByText(/Last loaded/)).toBeVisible();
   await expect(page.getByText("No errors or warnings.")).toBeVisible();
   await expect(page.getByText("Every image was found.")).toBeVisible();
+});
+
+test("drafts: a saved, unpublished change is listed and reopens in the editor", async ({ page, context }) => {
+  await signInAsEditor(context, "drafts@e2e.test");
+  await page.goto("/drafts");
+  await expect(page.getByRole("heading", { name: "Nothing in progress" })).toBeVisible();
+
+  // Save a draft of a section, as the editor's Save does, without publishing it.
+  const { chapters } = await (await page.request.get("/api/books/e2e-test-book/toc")).json();
+  const section = chapters.flatMap((c) => c.sections)[0];
+  const saved = await page.request.put(`/api/sections/${section.id}/draft`, {
+    data: { markdown: "A change that isn't published yet." },
+  });
+  expect(saved.ok()).toBeTruthy();
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Drafts" }).click();
+  await expect(page.getByRole("heading", { name: BOOK })).toBeVisible();
+  const list = page.getByRole("list", { name: `Sections in progress in ${BOOK}` });
+  await expect(list.getByRole("link", { name: new RegExp(section.title) })).toContainText("Unpublished changes");
+  await expect(page.getByText(/Last edited just now by you/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Continue editing" }).click();
+  await expect(page).toHaveURL(new RegExp(`/sections/${section.id}`));
+  await expect(page.getByRole("textbox", { name: "Section Markdown" })).toContainText("A change that isn't published yet.");
 });

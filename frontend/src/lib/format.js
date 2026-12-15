@@ -49,3 +49,22 @@ export function formatDate(value) {
     timeStyle: "short",
   });
 }
+
+// "just now", "5 minutes ago", "3 days ago"; past a month, the date.
+const TIME_UNITS = [
+  ["year", 365 * 86400],
+  ["month", 30 * 86400],
+  ["week", 7 * 86400],
+  ["day", 86400],
+  ["hour", 3600],
+  ["minute", 60],
+];
+export function timeAgo(value, now = Date.now()) {
+  const seconds = Math.round((now - new Date(value).getTime()) / 1000);
+  if (seconds < 60) return "just now";
+  if (seconds >= 30 * 86400)
+    return new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const [unit, size] = TIME_UNITS.find(([, size]) => seconds >= size);
+  return rtf.format(-Math.floor(seconds / size), unit);
+}

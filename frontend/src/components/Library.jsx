@@ -1,7 +1,7 @@
 import { useAccount } from "./Account";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { LayoutGrid, List, Plus, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { FilePenLine, LayoutGrid, List, Plus, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { api } from "../api";
 import { formatLanguage, plural } from "@/lib/format";
 import BookWizard from "./BookWizard";
@@ -465,6 +465,14 @@ export default function Library() {
                       <List />
                     </ToggleGroupItem>
                   </ToggleGroup>
+                  {editor && (
+                    <Button size="sm" variant="outline" asChild className="ml-1">
+                      <Link to="/drafts">
+                        <FilePenLine />
+                        Drafts
+                      </Link>
+                    </Button>
+                  )}
                   {editor && (
                     <Button size="sm" onClick={() => setCreating(true)} className="ml-1">
                       <Plus />

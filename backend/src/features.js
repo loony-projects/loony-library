@@ -318,6 +318,72 @@ r.put(
     }
   }),
 );
+// Work in progress, for editors coming back to it: books not yet published,
+// and published books with sections whose changes (or the sections
+// themselves) aren't published yet. Each book names the section edited last,
+// to carry on from there. "Edited" is the latest revision: saving a draft
+// and publishing both write one.
+const DRAFT_SECTION_LIMIT = 50;
+r.get(
+  "/drafts",
+  editor,
+  wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `with work as (
+         select s.id, s.title, s.numbering, s.status, s.draft_markdown is not null changed,
+                c.book_id, c.title chapter_title, c.sort_order chapter_order, s.sort_order,
+                last.created_at edited_at, last.name edited_by, last.mine
+           from sections s
+           join chapters c on c.id = s.chapter_id
+           left join lateral (
+             select r.created_at, u.name, r.user_id = $1 mine
+               from revisions r left join users u on u.id = r.user_id
+              where r.section_id = s.id
+              order by r.created_at desc limit 1
+           ) last on true
+          where s.draft_markdown is not null or s.status = 'draft'
+       ),
+       last_touch as (
+         select distinct on (c.book_id) c.book_id, s.id section_id, s.title, r.created_at,
+                u.name edited_by, r.user_id = $1 mine
+           from revisions r
+           join sections s on s.id = r.section_id
+           join chapters c on c.id = s.chapter_id
+           left join users u on u.id = r.user_id
+          order by c.book_id, r.created_at desc
+       )
+       select b.id, b.slug, b.title, b.author, b.cover_image, b.language, b.status, b.created_at,
+              count(w.id) filter (where w.changed)::int changed_count,
+              count(w.id) filter (where w.status = 'draft')::int unpublished_count,
+              coalesce(jsonb_agg(jsonb_build_object(
+                  'id', w.id, 'title', w.title, 'numbering', w.numbering,
+                  'chapter_title', w.chapter_title, 'changed', w.changed,
+                  'published', w.status = 'published', 'edited_at', w.edited_at,
+                  'edited_by', w.edited_by, 'mine', w.mine)
+                order by w.edited_at desc nulls last, w.chapter_order, w.sort_order)
+                -- In an unpublished book every section is new; list only
+                -- the ones with saved changes.
+                filter (where w.changed or b.status = 'published'), '[]') sections,
+              case when lt.section_id is not null then jsonb_build_object(
+                'id', lt.section_id, 'title', lt.title, 'edited_at', lt.created_at,
+                'edited_by', lt.edited_by, 'mine', lt.mine) end last_edit
+         from books b
+         left join work w on w.book_id = b.id
+         left join last_touch lt on lt.book_id = b.id
+        where b.status = 'draft' or w.id is not null
+        group by b.id, lt.section_id, lt.title, lt.created_at, lt.edited_by, lt.mine
+        order by coalesce(lt.created_at, b.created_at) desc`,
+      [req.user.id],
+    );
+    res.json({
+      books: rows.map((b) => ({
+        ...b,
+        sections: b.sections.slice(0, DRAFT_SECTION_LIMIT),
+        more_sections: Math.max(0, b.sections.length - DRAFT_SECTION_LIMIT),
+      })),
+    });
+  }),
+);
 r.get(
   "/sections/:id/editor",
   editor,

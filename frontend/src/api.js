@@ -76,6 +76,8 @@ export const api = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
   books: () => get("/api/discover"),
+  // Editors: unpublished books and unpublished changes (Drafts.jsx).
+  drafts: () => get("/api/drafts"),
   book: (slug) => get(`/api/books/${slug}`),
   createBook: ({
     title,

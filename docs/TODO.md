@@ -210,6 +210,9 @@ need extending.
 
 - [x] **P1** Import-health page per book: diagnostics, missing images, code
   syntax errors, sections with no content.
+- [x] **P2** Drafts page (`/drafts`): unpublished books and published books
+  with unpublished changes or sections, most recently edited first, with
+  "Continue editing" into the section edited last.
 - [ ] **P2** Upload a book from the browser (zip of `markdown/`), run the
   dry-run, show the outline, then publish.
 - [ ] **P2** Bulk actions: publish/unpublish/delete several books.
