@@ -61,7 +61,16 @@ function inlineMarkdown(node, source) {
  * the chapters a contents page lists, and are otherwise kept as subheadings.
  * `markdown` is the heading's inline markdown when it has formatting.
  */
-export function headingItem(node, { position, source } = {}) {
+// Page anchors the PDF converter puts before a heading's text
+// (`<span id="page-0-0"></span>**4 Discovery**`): tags, not words.
+const ANCHOR_TAG = /^<\/?(?:span|a)\b[^>]*>$/i;
+const withoutAnchors = (node) =>
+  node.children?.some((c) => c.type === "html" && ANCHOR_TAG.test(c.value.trim()))
+    ? { ...node, children: node.children.filter((c) => !(c.type === "html" && ANCHOR_TAG.test(c.value.trim()))) }
+    : node;
+
+export function headingItem(heading, { position, source } = {}) {
+  const node = withoutAnchors(heading);
   const { numbering, title } = parseHeadingText(inlineText(node));
   const markdown = inlineMarkdown(node, source);
   return { kind: "heading", level: node.depth, numbering, title, position, ...(markdown && { markdown }) };

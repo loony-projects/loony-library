@@ -363,3 +363,60 @@ test('"Chapter-I" (hyphen, Roman numeral) is a chapter label; the chapter title 
   assert.deepEqual(result.chapters.map((c) => [c.role, c.number, c.title]), [["chapter", "1", "Bodo Community"], ["chapter", "4", "Bodo Phonology"]]);
   assert.deepEqual(result.chapters[1].sections[0].blocks.map((b) => b.content.text), ["Sounds."]);
 });
+
+test("Part_N_<Title>/ folders holding their chapters: the part, then its chapters, in book order", () => {
+  const dir = bookTree({
+    "00_Front_Matter/d_page_0001.md": "# Understanding Distributed Systems\n\nVersion 1.0.4\n",
+    "01_Introduction/d_page_0002.md": "## **1 Introduction**\n\nWhy distributed systems.\n",
+    "Part_1_Communication/00_Part_Introduction/d_page_0003.md": "## **(PART) Communication**\n\nHow processes talk.\n",
+    "Part_1_Communication/02_Reliable_Links/d_page_0004.md": "## **2 Reliable links**\n\nTCP.\n\n## **2.1 Reliability**\n\nAcks.\n",
+    "Part_1_Communication/03_Secure_Links/d_page_0005.md": '## <span id="page-0-0"></span>**3 Secure links**\n\nTLS.\n',
+    "Part_2_Coordination/04_Time/d_page_0006.md": "## **4 Time**\n\nClocks.\n",
+    "05_Final_Words/d_page_0007.md": "## **5 Final words**\n\nThe end.\n",
+    "stray/d_page_0008.md": "Lost page.\n",
+  });
+  const result = parseBookDirectory(dir);
+  assert.deepEqual(result.chapters.map((c) => [c.role, c.number, c.title]), [
+    ["front_matter", null, "Front Matter"],
+    ["chapter", "1", "Introduction"],
+    ["part", "1", "Communication"],
+    ["chapter", "2", "Reliable links"],
+    ["chapter", "3", "Secure links"],
+    ["part", "2", "Coordination"],
+    ["chapter", "4", "Time"],
+    ["chapter", "5", "Final words"],
+  ]);
+  const [, , part1, two, three, part2, four, five] = result.chapters;
+  assert.deepEqual([two.partId, three.partId, four.partId, five.partId], [part1.id, part1.id, part2.id, null]);
+  // The part's "(PART) Communication" heading and the chapter titles are consumed.
+  assert.deepEqual(part1.sections[0].blocks.map((b) => b.content.text), ["How processes talk."]);
+  assert.deepEqual(three.sections[0].blocks.map((b) => b.content.text), ["TLS."], "a page anchor before the title doesn't stop it matching");
+  assert.deepEqual(two.sections[0].blocks.map((b) => b.content.text), ["TCP.", "2.1 Reliability", "Acks."]);
+  // A folder no layout covers is reported, not dropped unseen.
+  assert.ok(codes(result).includes("folders.unread_dir"));
+});
+
+test('"1 Introduction" is chapter 1; a title printed in capitals takes the folder\'s spelling', () => {
+  const dir = bookTree({
+    "01_Introduction/t_page_0001.md": "## 1 INTRODUCTION\n\nWhat a distributed system is.\n",
+    "02_Consistency_and_Replication/t_page_0002.md": "## 2 CONSISTENCY AND REPLICATION\n\nReplicas.\n",
+    "03_bibliography/t_page_0003.md": "## 3 BIBLIOGRAPHY\n\nBooks.\n",
+  });
+  const result = parseBookDirectory(dir);
+  assert.deepEqual(result.chapters.map((c) => [c.role, c.number, c.title]), [
+    ["chapter", "1", "Introduction"],
+    ["chapter", "2", "Consistency and Replication"],
+    ["chapter", "3", "BIBLIOGRAPHY"], // a lowercase folder name is no better spelling
+  ]);
+});
+
+test("a chapter number printed on its own line above the title is the chapter's label", () => {
+  const dir = bookTree({
+    "01_Introduction/t_page_0001.md": "1\n\n## **INTRODUCTION**\n\nComputer systems are undergoing a revolution.\n",
+    "02_Architectures/t_page_0002.md": "## 2\n\n## **ARCHITECTURES**\n\nOrganization.\n",
+  });
+  const [one, two] = parseBookDirectory(dir).chapters;
+  assert.deepEqual([one.role, one.number, one.title], ["chapter", "1", "Introduction"]);
+  assert.deepEqual(one.sections[0].blocks.map((b) => b.content.text), ["Computer systems are undergoing a revolution."]);
+  assert.deepEqual([two.number, two.title], ["2", "Architectures"]);
+});

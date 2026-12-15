@@ -64,6 +64,9 @@ markdown/
     01_<Section>/                each numbered subfolder is a section (deeper folders: reported, not read)
   03_Part_I_<Title>/             a part folder; later chapters carrying the same Part_ label belong to it
   04_Part_I_<Chapter>/
+  Part_1_<Title>/                or a part holding its chapters: its 00_ folders and loose pages
+    00_Part_Introduction/          open the part, every other numbered folder is one of its chapters
+    02_<Chapter>/                  (the part sorts where its first chapter's number falls)
   NN_Appendix_A_<Title>/         an appendix (or a folder whose title heading is "Appendix A ...")
   NN_BackPages/                  back matter - one section per file (01_Glossary.md is the glossary);
                                    BackPages, End_Matter, LastPages, Back_Matter all count
@@ -91,7 +94,8 @@ Titles, numbers and parts:
 - A "Chapter 4" (or bare "6") heading just before the title gives the chapter's number and is consumed too; otherwise chapters are numbered in order (a `Chapter_NN_` folder gives its own). Appendices get their letter.
 - Parts: a `Part_` folder; a folder without section folders named like a part the book's contents page lists ("Part I. Data Structures"); or a part banner at the start of a chapter folder - a first heading "Part 1: …", "Part XV" (titled by the next heading), or a part the contents page lists ("Classification" for "PART 1CLASSIFICATION") - before the chapter's own title. The banner and the text up to the chapter title become the part; the chapters after it belong to it.
 - File names inside front/back pages give those sections their role (`Copyright`, `Glossary`, `About_the_Author`; CamelCase names become words).
-- Reported, not used: `.md` files loose in `markdown/` other than `README.md` (`folders.loose_file`), and folders nested deeper than chapter → section in the page-folder layout (`folders.nested_ignored`).
+- Reported, not used: `.md` files loose in `markdown/` other than `README.md` (`folders.loose_file`), folders no layout covers (`folders.unread_dir`), and folders nested deeper than chapter → section in the page-folder layout (`folders.nested_ignored`).
+- Empty page anchors the converter puts in headings (`<span id="page-0-0"></span>`) are dropped from the heading's text.
 
 ### Splitting chapters into sections: `npm run organize`
 

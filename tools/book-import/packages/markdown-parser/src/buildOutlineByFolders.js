@@ -16,6 +16,9 @@ import { subheadingContent } from "./headings.js";
 //         <page>.md
 //     03_Part_I_<Title>/      a folder whose first heading is "Part ..." is a part;
 //     04_Part_I_<Chapter>/      later chapters with the same Part_ label belong to it
+//     Part_1_<Title>/         or a part holding its chapters: 00_ folders and loose
+//       00_Part_Introduction/   pages open the part, each other numbered folder
+//       02_<Chapter>/           is a chapter of it (sorted where that chapter falls)
 //     NN_Appendix_A_<Title>/  an appendix (or a folder whose first heading is "Appendix A ...")
 //     NN_BackPages/           back matter: one section per file
 //
@@ -96,6 +99,17 @@ function entriesOf(dir) {
   };
 }
 
+// A part folder holding its chapters (Part_1_Communication/02_Reliable_Links/,
+// ...): its 00_ folders and loose pages are the part's own opening, every other
+// numbered folder is one of its chapters. Null for anything else.
+function nestedPart(root, name) {
+  const m = !NUMBERED.test(name) && name.match(PART_LABEL);
+  if (!m) return null;
+  const { dirs } = entriesOf(path.join(root, name));
+  const chapters = dirs.filter((d) => !/^0+_/.test(d));
+  return chapters.length ? { label: m[1], title: titleFromName(m[2]), intro: dirs.filter((d) => /^0+_/.test(d)), chapters } : null;
+}
+
 // The book's top-level entries in order: numbered and Chapter_NN_ folders,
 // unnumbered Front_Matter/End_Matter folders, and a loose front or back
 // matter file (00_Front_Matter.md). Other loose files are returned apart.
@@ -103,9 +117,13 @@ function topEntries(root) {
   const entries = fs.readdirSync(root, { withFileTypes: true });
   const listed = [];
   const loose = [];
+  const skipped = [];
   for (const e of entries) {
     if (e.isDirectory() && IMAGES_DIR.test(e.name)) continue;
     if (e.isDirectory() && (NUMBERED.test(e.name) || PART_CHAPTER.test(e.name) || LETTER_DIR.test(e.name) || CHAPTER_DIR.test(e.name) || isMatter(e.name) || folderRole(e.name))) listed.push({ name: e.name, dir: true });
+    // A part folder sorts where its first chapter does.
+    else if (e.isDirectory() && nestedPart(root, e.name)) listed.push({ name: e.name, dir: true, sortKey: nestedPart(root, e.name).chapters[0] });
+    else if (e.isDirectory() && !e.name.startsWith(".")) skipped.push(e.name);
     else if (e.isFile() && e.name.endsWith(".md")) {
       if ((NUMBERED.test(e.name) && isMatter(e.name)) || FILE_CHAPTER.test(e.name)) listed.push({ name: e.name, dir: false });
       else if (!/^readme\.md$/i.test(e.name)) loose.push(e.name);
@@ -118,9 +136,10 @@ function topEntries(root) {
     const matter = matterOf(e.name);
     return matter === "front" ? 0 : matter === "back" ? 3 : CHAPTER_DIR.test(e.name) ? 2 : 1;
   };
-  const roleRank = (e) => (NUMBERED.test(e.name) ? -1 : ROLE_ORDER.indexOf(folderRole(e.name) ?? ""));
-  listed.sort((a, b) => rank(a) - rank(b) || roleRank(a) - roleRank(b) || byName(a.name, b.name));
-  return { listed, loose: loose.sort(byName) };
+  const sortName = (e) => e.sortKey ?? e.name;
+  const roleRank = (e) => (NUMBERED.test(sortName(e)) ? -1 : ROLE_ORDER.indexOf(folderRole(e.name) ?? ""));
+  listed.sort((a, b) => rank(a) - rank(b) || roleRank(a) - roleRank(b) || byName(sortName(a), sortName(b)));
+  return { listed, loose: loose.sort(byName), skipped: skipped.sort(byName) };
 }
 
 // Whether a markdown directory is organized into numbered folders holding pages.
@@ -343,10 +362,26 @@ function partsListed(root, listed) {
   return found;
 }
 
+// A chapter number printed as a line of its own just before the chapter's
+// title heading ("1" then "## INTRODUCTION"): that paragraph, else null.
+function bareNumberBefore(opening, heading) {
+  for (const page of opening) {
+    const at = page.items.indexOf(heading);
+    if (at === -1) continue;
+    const before = page.items[at - 1];
+    return before?.kind === "block" && before.block_type === "paragraph" && /^\d{1,3}$/.test(before.content?.text?.trim() ?? "") ? before : null;
+  }
+  return null;
+}
+
 export function buildOutlineByFolders(root, { diagnostics }) {
   const top = topEntries(root);
   for (const file of top.loose) {
     diagnostics.warning("folders.loose_file", `${file} is outside the numbered folders; not in the outline.`, { file });
+  }
+  // A folder the layouts don't cover would vanish from the book unseen.
+  for (const dir of top.skipped) {
+    diagnostics.warning("folders.unread_dir", `${dir}/ isn't a numbered, part, chapter or front/back matter folder; its pages are not in the outline.`, { file: dir });
   }
 
   const slugs = new Map();
@@ -421,7 +456,7 @@ export function buildOutlineByFolders(root, { diagnostics }) {
     return { part, content: { ...content, opening: rest } };
   }
 
-  // A chapter, appendix or part from its folder name and content.
+    // A chapter, appendix or part from its folder name and content.
   function chapterElement(dir, name, { opening, units }) {
     const position = { file: dir };
     const chapterDir = name.match(CHAPTER_DIR);
@@ -445,6 +480,7 @@ export function buildOutlineByFolders(root, { diagnostics }) {
     let role;
     let number;
     let title;
+    let bareNumber = null;
     if (isPart) {
       role = "part";
       number = partLabel ?? listedPart ?? firstText.match(/^part\s+([ivxlc]+|\d+)\b/i)?.[1]?.toUpperCase() ?? null;
@@ -456,18 +492,25 @@ export function buildOutlineByFolders(root, { diagnostics }) {
       const printedTitle = heading && headingText(heading).replace(/^appendix\s+[a-z0-9]+\b[.:]?\s*/i, "").trim();
       title = printedTitle || folderTitle.replace(/^Appendix\s+[A-Za-z0-9]+\.?\s*/i, "");
     } else {
-      role = chapterDir || label ? "chapter" : introduction ? "introduction" : normalizeRole(folderTitle.replace(/\s+/g, "-")) ?? "chapter";
+      // A printed number ("1 Introduction", or a bare "1" line just above the
+      // title) makes it a chapter, whatever its name.
+      const numbered = heading && PRINTED_NUMBER.test(headingText(heading)) && !/^\d{4}\b/.test(headingText(heading));
+      bareNumber = !label && heading ? bareNumberBefore(opening, heading) : null;
+      role = chapterDir || label || numbered || bareNumber ? "chapter" : introduction ? "introduction" : normalizeRole(folderTitle.replace(/\s+/g, "-")) ?? "chapter";
       // The book's own number - "Chapter 4" label, "CHAPTER 1 ..." or "1 ..." title,
       // Chapter_04_ folder - else the next one.
-      const printed = (label && labelNumber(headingText(label))) ?? (heading && headingText(heading).match(PRINTED_NUMBER)?.[1]) ?? chapterDir?.[1];
+      const printed = (label && labelNumber(headingText(label))) ?? (heading && headingText(heading).match(PRINTED_NUMBER)?.[1]) ?? bareNumber?.content.text.trim() ?? chapterDir?.[1];
       if (role === "chapter") chapterNumber = printed ? Number(printed) : chapterNumber + 1;
       number = role === "chapter" ? String(chapterNumber) : null;
       // "1 Understanding LLMs" -> "Understanding LLMs"; a year stays ("1857 ...").
       title = (heading && stripChapterLabel(headingText(heading)).replace(/^\d{1,3}\.?\s+/, "")) || folderTitle;
+      // A title printed in capitals ("CONSISTENCY AND REPLICATION") takes the
+      // folder's spelling of the same words, which comes from the contents page.
+      if (/\p{Lu}{2}/u.test(title) && !/\p{Ll}/u.test(title) && /^\P{Ll}*\p{Lu}/u.test(folderTitle) && /\p{Ll}/u.test(folderTitle) && key(title) === key(folderTitle)) title = folderTitle;
     }
 
     const sections = [];
-    const bodyBlocks = blocksOf(opening, new Set([heading, label]));
+    const bodyBlocks = blocksOf(opening, new Set([heading, label, bareNumber]));
     if (bodyBlocks.length || !units.length) {
       sections.push(section({ role: "body", title, depth: 1, file: opening[0]?.file ?? dir, position: opening[0] ? { file: opening[0].file } : position, blocks: bodyBlocks }));
     }
@@ -529,6 +572,35 @@ export function buildOutlineByFolders(root, { diagnostics }) {
         element.title = entry.toUpperCase();
         element.isLetter = true;
         elements.push(element);
+        continue;
+      }
+      // Part_1_<Title>/ with its chapters inside: the part (its opening pages,
+      // the "(PART) Communication" heading consumed), then each chapter in it.
+      const nested = nestedPart(root, entry);
+      if (nested) {
+        const own = [...entriesOf(path.join(root, entry)).files.map((f) => path.join(entry, f)), ...nested.intro.flatMap((d) => allPageFiles(root, path.join(entry, d)))];
+        const pages = readFiles(root, own, diagnostics);
+        const first = pages[0]?.items.find((item) => item.kind === "heading");
+        const named = first && key(headingText(first).replace(/^\(?part\)?\s*(?:(?:[ivxlc]+|\d+)\b)?\s*[.:]?\s*/i, "")) === key(nested.title);
+        const part = {
+          role: "part",
+          number: nested.label.toUpperCase(),
+          slug: uniqueSlug(nested.title),
+          title: nested.title,
+          level: null,
+          sort_order: 0,
+          position: { file: entry },
+          partId: null,
+          sections: pages.length ? [section({ role: "body", title: nested.title, depth: 1, file: pages[0].file, position: { file: pages[0].file }, blocks: blocksOf(pages, named ? first : null) })] : [],
+        };
+        elements.push(part);
+        for (const chapter of nested.chapters) {
+          const rel = path.join(entry, chapter);
+          const element = chapterElement(rel, chapter.replace(NUMBERED, "$2"), chapterContent(root, rel, diagnostics));
+          element.partRef = part;
+          elements.push(element);
+        }
+        currentPart = null;
         continue;
       }
       const partChapter = entry.match(PART_CHAPTER);
