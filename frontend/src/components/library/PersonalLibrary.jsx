@@ -17,7 +17,7 @@ function ShelfTile({ to, book, title, subtitle, children }) {
         <BookCover book={book} className="shadow-sm" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-serif text-[16px] font-medium leading-snug group-hover:text-primary">
+        <p className="truncate pt-[0.15em] font-serif text-[16px] font-medium leading-normal group-hover:text-primary">
           {title}
         </p>
         <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{subtitle}</p>

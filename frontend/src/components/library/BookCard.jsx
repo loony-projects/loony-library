@@ -39,12 +39,14 @@ export default function BookCard({ book, shelf, reading }) {
           <ShelfChips shelf={shelf} />
         </div>
       </div>
+      {/* line-clamp and truncate clip to the text box; the top padding keeps
+          Devanagari matras, which rise above it, visible. */}
       <div className="grid gap-1 px-0.5">
-        <h3 className="line-clamp-2 font-serif text-[17px] font-medium leading-[1.3] tracking-[-0.005em] text-foreground transition-colors duration-150 group-hover:text-primary">
+        <h3 className="line-clamp-2 pt-[0.15em] font-serif text-[17px] font-medium leading-[1.4] tracking-[-0.005em] text-foreground transition-colors duration-150 group-hover:text-primary">
           {book.title}
         </h3>
         {book.author && (
-          <p className="truncate text-[13.5px] text-muted-foreground">{book.author}</p>
+          <p className="truncate pt-[0.15em] text-[13.5px] text-muted-foreground">{book.author}</p>
         )}
         {(meta.length > 0 || shelf?.rating) && (
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground/90">

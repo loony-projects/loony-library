@@ -33,7 +33,9 @@ export default function BookCover({ book, className, ...props }) {
             className="block h-[1.5cqw] min-h-px w-[16cqw]"
             style={{ background: palette.accent }}
           />
-          <span className="mt-[7cqw] line-clamp-5 hyphens-auto font-serif text-[11cqw] font-medium leading-[1.08] tracking-[-0.01em] text-balance [overflow-wrap:break-word]">
+          {/* line-clamp clips to the text box: the top padding and looser
+              leading keep Devanagari matras, which rise above it, visible. */}
+          <span className="mt-[5cqw] line-clamp-5 hyphens-auto pt-[0.2em] font-serif text-[11cqw] font-medium leading-[1.18] tracking-[-0.01em] text-balance [overflow-wrap:break-word]">
             {book.title}
           </span>
           {book.author && (

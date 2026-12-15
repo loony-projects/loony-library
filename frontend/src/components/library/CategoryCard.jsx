@@ -30,7 +30,7 @@ export default function CategoryCard({ name, books, onSelect }) {
       </div>
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-serif text-lg font-medium">{name}</p>
+          <p className="truncate pt-[0.15em] font-serif text-lg font-medium">{name}</p>
           <p className="text-[13px] text-muted-foreground">{plural(books.length, "book")}</p>
         </div>
         <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
