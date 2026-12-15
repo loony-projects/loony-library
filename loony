@@ -14,8 +14,9 @@
 #   logs <service>        Follow a service's log
 #
 # Building and checking
-#   install               npm install in every package, and Playwright's
-#                         Chromium for the browser tests
+#   install               npm ci at the root (one node_modules for every
+#                         package), and Playwright's Chromium for the
+#                         browser tests
 #   build-apps            Build the frontend the backend serves (start does
 #                         this itself when the frontend's source changed)
 #   lint                  Lint the frontend
@@ -34,8 +35,8 @@
 #                         files already there; see docs/dev_setup.md
 #
 # Books (args go to the tool, see docs/migration.md). Except for import, the
-# book is the one in UPLOAD_BOOK_PATH, book-import/.env.
-#   book dry-run [args]   Parse it and write book-import/book-output.md
+# book is the one in UPLOAD_BOOK_PATH, tools/book-import/.env.
+#   book dry-run [args]   Parse it and write tools/book-import/book-output.md
 #   book load [args]      Load it into the library (--reset: replace it)
 #   book reload [args]    Re-import it, keeping readers' notes and progress
 #   book organize [args]  Split chapter folders into sections (--apply)
@@ -112,8 +113,8 @@ launch() {
     echo "$name: already running on port $port"
     return 0
   fi
-  if [ -f "$dir/package.json" ] && [ ! -d "$dir/node_modules" ]; then
-    echo "$name: dependencies missing - run 'npm install' in ${dir#"$ROOT"/}" >&2
+  if [ -f "$dir/package.json" ] && [ ! -d "$ROOT/node_modules" ]; then
+    echo "$name: dependencies missing - run ./loony install" >&2
     return 1
   fi
 
@@ -173,7 +174,7 @@ start_auth() {
 # --force.
 build_frontend() {
   local dir="$ROOT/frontend" index="$ROOT/frontend/dist/index.html"
-  [ -d "$dir/node_modules" ] || { echo "frontend: dependencies missing - run 'npm install' in frontend" >&2; return 1; }
+  [ -d "$ROOT/node_modules" ] || { echo "frontend: dependencies missing - run ./loony install" >&2; return 1; }
   if [ "${1:-}" != "--force" ] && [ -f "$index" ] && [ -z "$(find "$dir/src" "$dir/public" "$dir/index.html" "$dir"/vite.config.* "$dir/package.json" -newer "$index" -print -quit 2>/dev/null)" ]; then
     return 0
   fi
@@ -300,17 +301,15 @@ cmd_status() {
 npm_in() {
   local dir="$1" script="$2"
   shift 2
-  [ -d "$ROOT/$dir/node_modules" ] || { echo "$dir: dependencies missing - run ./loony install" >&2; exit 1; }
+  [ -d "$ROOT/node_modules" ] || { echo "$dir: dependencies missing - run ./loony install" >&2; exit 1; }
   cd "$ROOT/$dir" && exec npm run --silent "$script" -- "$@"
 }
 
-PACKAGES=(backend frontend book-import e2e md-code-unmangler)
-
+# Every package is an npm workspace of the root package.json, so one install
+# fills the single root node_modules and links the local packages together.
 cmd_install() {
-  for p in "${PACKAGES[@]}"; do
-    echo "== $p"
-    if [ -f "$ROOT/$p/package-lock.json" ]; then (cd "$ROOT/$p" && npm ci); else (cd "$ROOT/$p" && npm install); fi
-  done
+  echo "== npm ci"
+  (cd "$ROOT" && npm ci)
   echo "== Playwright Chromium"
   (cd "$ROOT/e2e" && npm run --silent install-browser)
 }
@@ -323,8 +322,9 @@ cmd_test() {
   for part in "$@"; do
     local dir
     case "$part" in
-      backend | frontend | book-import) dir="$part" ;;
-      unmangler) dir="md-code-unmangler" ;;
+      backend | frontend) dir="$part" ;;
+      book-import) dir="tools/book-import" ;;
+      unmangler) dir="tools/md-code-unmangler" ;;
       *) echo "unknown test part '$part' (parts: ${TEST_PARTS[*]}; browser tests: ./loony e2e)" >&2; exit 2 ;;
     esac
     echo "== $part"
@@ -341,7 +341,7 @@ cmd_book() {
   local sub="${1:-}"
   [ "$#" -gt 0 ] && shift
   case "$sub" in
-    dry-run | load | reload | import | organize) npm_in book-import "$sub" "$@" ;;
+    dry-run | load | reload | import | organize) npm_in tools/book-import "$sub" "$@" ;;
     *) echo "usage: ./loony book <dry-run|load|reload|import|organize> [args]" >&2; exit 2 ;;
   esac
 }

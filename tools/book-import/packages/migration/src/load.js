@@ -3,7 +3,7 @@ import path from "node:path";
 import pg from "pg";
 import { UsageError, countBlocks, countBySeverity } from "@loony-library/markdown-parser";
 import { snapshot, restore, describeReport, readingOrder } from "./reload.js";
-import { createImageStore } from "../../../../backend/src/imageStore.js";
+import { createImageStore } from "../../../../../backend/src/imageStore.js";
 
 // Image blocks reference files inconsistently (no "images/" prefix, another
 // extension than the file Marker wrote, a different folder). Each is matched

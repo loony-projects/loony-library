@@ -5,14 +5,14 @@ node_modules/
 frontend/dist/
 
 # Local environment config (see .env.example in each project)
-/.env
+docker/.env
 backend/.env
 frontend/.env
 frontend/.env.*.local
-book-import/.env
+tools/book-import/.env
 
 # Generated parser output (see docs/migration.md)
-book-import/book-output.md
+tools/book-import/book-output.md
 backend/data/
 
 # Logs

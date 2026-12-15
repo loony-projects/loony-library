@@ -13,31 +13,41 @@ React SPA  →  Node.js/Express API  →  PostgreSQL
 
 ## Project layout
 
-- [book-import/](book-import/) — npm workspace, run once per book (or on reload): [packages/markdown-parser](book-import/packages/markdown-parser/) parses a book's markdown source into an outline, [packages/migration](book-import/packages/migration/) loads it into the Postgres schema
+- [tools/book-import/](tools/book-import/) — npm workspace, run once per book (or on reload): [packages/markdown-parser](tools/book-import/packages/markdown-parser/) parses a book's markdown source into an outline, [packages/migration](tools/book-import/packages/migration/) loads it into the Postgres schema
+- [tools/md-code-unmangler/](tools/md-code-unmangler/) — repairs code blocks mangled by PDF-to-Markdown conversion; used by the parser
 - [backend/](backend/) — Express API serving book content, TOC, search, glossary/symbols out of Postgres
 - [frontend/](frontend/) — React reader: library landing page, sidebar table of contents, section pages, search
+- [e2e/](e2e/) — Playwright browser tests (`./loony e2e`)
+- [docker/](docker/) — Dockerfiles, nginx config and `docker-compose.yml`
 - [docs/](docs/) — design notes, ER diagram, and migration details
+- [loony](loony) — dev script: start/stop services, load books, run tests (`./loony help`)
 
 ## Quick start
 
 See [docs/dev_setup.md](docs/dev_setup.md) for the full walkthrough. In short:
 
 ```sh
+# 0. Dependencies: one npm workspace, one node_modules at the root
+npm install              # or ./loony install (also fetches Playwright's Chromium)
+
 # 1. Database (once per book — see docs/migration.md)
 createdb loony_library
-cd book-import && npm install && cp .env.example .env
-(cd ../backend && npm install && cp .env.example .env && npm run migrate)   # creates the schema
-# set UPLOAD_BOOK_PATH in .env to the book's Markdown directory, then:
-npm run load
+cp backend/.env.example backend/.env && (cd backend && npm run migrate)   # creates the schema
+cp tools/book-import/.env.example tools/book-import/.env
+# set UPLOAD_BOOK_PATH in tools/book-import/.env to the book's Markdown directory, then:
+./loony book load
 
-# 2. Backend (uses book-import's markdown parser, installed above)
-cd ../backend
-npm start                # http://localhost:4000
+# 2. Backend
+(cd backend && npm start)                                   # http://localhost:4000
 
 # 3. Frontend
-cd ../frontend && npm install && cp .env.example .env
-npm run dev              # http://localhost:5173
+cp frontend/.env.example frontend/.env && (cd frontend && npm run dev)   # http://localhost:5173
 ```
+
+Every part is a workspace of the root [package.json](package.json): install
+only from the root (`npm install`, or `npm install <pkg> -w backend` to add a
+dependency to one part). Local packages such as the markdown parser are
+linked, not copied.
 
 Open `http://localhost:5173` — it lists every loaded book; picking one opens its reader with a sidebar table of contents, full-text search, and a glossary/abbreviations page.
 
@@ -46,6 +56,7 @@ Open `http://localhost:5173` — it lists every loaded book; picking one opens i
 Everything in containers - Postgres, the API and the built frontend:
 
 ```sh
+cd docker
 cp .env.example .env              # set POSTGRES_PASSWORD (and the loony-auth client, for sign-in)
 docker compose up -d --build      # frontend http://localhost:8080, API http://localhost:4000
 docker compose down               # stop; data stays in the db-data / backend-data volumes
@@ -53,7 +64,8 @@ docker compose down               # stop; data stays in the db-data / backend-da
 
 The backend applies `backend/migrations` every time it starts, so a fresh
 database gets the whole schema on first start. Load a book from its Markdown
-directory on this machine (a missing directory is an error, never created):
+directory on this machine (a missing directory is an error, never created),
+from `docker/`:
 
 ```sh
 BOOK_DIR=/home/me/.output/Kotlin/Kotlin/markdown \
@@ -62,7 +74,7 @@ docker compose restart backend    # after reloading a book that was already ther
 ```
 
 `VITE_API_URL` is compiled into the frontend image - rebuild after changing it.
-Files: [docker-compose.yml](docker-compose.yml), [docker/](docker/), [.env.example](.env.example).
+Files: [docker/](docker/) ([docker-compose.yml](docker/docker-compose.yml), [.env.example](docker/.env.example)).
 
 For running without Docker, `./loony start` / `./loony stop` / `./loony status` run
 the dev servers (`./loony help` lists every command) - see [docs/dev_setup.md](docs/dev_setup.md#starting-and-stopping).

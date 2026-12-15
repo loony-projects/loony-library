@@ -289,5 +289,5 @@ need extending.
   (the backend has its own `parseMarkdown.js`).
 - [ ] **P2** Split `buildOutlineByFolders.js` (layouts, matter, parts,
   chapters) into smaller modules now that it handles many layouts.
-- [ ] **P3** Monorepo tooling (npm workspaces at the root) so one
+- [x] **P3** Monorepo tooling (npm workspaces at the root) so one
   `npm install` and `npm test` cover everything.

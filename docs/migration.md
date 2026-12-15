@@ -1,9 +1,9 @@
 # Migration script
 
-Code lives in [book-import/](../book-import/) — an npm workspace of two packages that together turn a book's markdown source into the schema from [app_idea.md](./app_idea.md) / [er_diagram.md](./er_diagram.md):
+Code lives in [book-import/](../tools/book-import/) — an npm workspace of two packages that together turn a book's markdown source into the schema from [app_idea.md](./app_idea.md) / [er_diagram.md](./er_diagram.md):
 
-- **[packages/markdown-parser](../book-import/packages/markdown-parser/)** (`@loony-library/markdown-parser`) — markdown source → outline `{ book, chapters, glossary, symbols, codeBlocks, diagnostics }`. No database dependency. Public API in [src/index.js](../book-import/packages/markdown-parser/src/index.js), typed in [src/index.d.ts](../book-import/packages/markdown-parser/src/index.d.ts); CLI in [src/cli.js](../book-import/packages/markdown-parser/src/cli.js). The backend's section editor uses the same package ([backend/src/parseMarkdown.js](../backend/src/parseMarkdown.js)), so an edited section is stored in exactly the block shapes an import produces.
-- **[packages/migration](../book-import/packages/migration/)** (`@loony-library/migration`) — imports the parser, then copies images and loads the outline into Postgres. The schema it loads into is [backend/migrations/schema.sql](../backend/migrations/schema.sql), created by the backend's `npm run migrate`.
+- **[packages/markdown-parser](../tools/book-import/packages/markdown-parser/)** (`@loony-library/markdown-parser`) — markdown source → outline `{ book, chapters, glossary, symbols, codeBlocks, diagnostics }`. No database dependency. Public API in [src/index.js](../tools/book-import/packages/markdown-parser/src/index.js), typed in [src/index.d.ts](../tools/book-import/packages/markdown-parser/src/index.d.ts); CLI in [src/cli.js](../tools/book-import/packages/markdown-parser/src/cli.js). The backend's section editor uses the same package ([backend/src/parseMarkdown.js](../backend/src/parseMarkdown.js)), so an edited section is stored in exactly the block shapes an import produces.
+- **[packages/migration](../tools/book-import/packages/migration/)** (`@loony-library/migration`) — imports the parser, then copies images and loads the outline into Postgres. The schema it loads into is [backend/migrations/schema.sql](../backend/migrations/schema.sql), created by the backend's `npm run migrate`.
 
 The input is a book's **Markdown directory** — typically pdf-to-md output (`<name>_page_NNNN.md` files, `<name>_metadata.json`, `images/`), e.g. `~/.output/NodeJs/Beginning_Nodejs/markdown`. The directory is `UPLOAD_BOOK_PATH` in `book-import/.env`. There is no per-book config: the title comes from `<name>_metadata.json` (the PDF name) or the folder name, the slug from the title (both overridable with `--title` / `--slug`). The structure comes only from what the book states, never from the headings in its pages: **organized folders** if the book has them (below), otherwise **the book's own contents page**. A book with neither is reported ("Chapters weren't found") and not imported.
 
@@ -11,13 +11,13 @@ The input is a book's **Markdown directory** — typically pdf-to-md output (`<n
 
 | Stage | Module | Does |
 |---|---|---|
-| 1. Ingestion | [markdown.js](../book-import/packages/markdown-parser/src/markdown.js) | The only `unified().use(remarkParse).use(remarkGfm)` processor. CommonMark + GFM (tables, footnotes, strikethrough, task lists). Front matter, directives and MDX are **not** enabled — no source uses them. |
-| 2. Traversal + 4. Content | [parseFile.js](../book-import/packages/markdown-parser/src/parseFile.js) | Walks each file's mdast in source order into heading items and content blocks, with source positions. Collects code nested in lists/blockquotes/footnotes. |
-| 3. Structure | [toc.js](../book-import/packages/markdown-parser/src/toc.js), [buildOutlineByToc.js](../book-import/packages/markdown-parser/src/buildOutlineByToc.js) | Chapters from the book's own contents page (below) — the only source of structure. |
-| 5. References | [extractTermList.js](../book-import/packages/markdown-parser/src/extractTermList.js) | Glossary and symbol entries from the AST, de-duplicated with diagnostics. |
-| 6. Code | [finalize.js](../book-import/packages/markdown-parser/src/finalize.js), [languages.js](../book-import/packages/markdown-parser/src/languages.js), [analysis/](../book-import/packages/markdown-parser/src/analysis/) | Ids, ownership, the `codeBlocks` index, language normalization; optional tree-sitter syntax analysis (`analyzeCodeBlocks`, async). |
-| 7. Validation | [diagnostics.js](../book-import/packages/markdown-parser/src/diagnostics.js) | Authoring problems become diagnostics; parsing throws only for unreadable input or programmer errors. |
-| 8. Output | [index.js](../book-import/packages/markdown-parser/src/index.js) | `parseBookDirectory(dir)` (sync), `parseBookPages(pages, metadata)` (same rules, pages already in memory), `analyzeCodeBlocks(result)`. |
+| 1. Ingestion | [markdown.js](../tools/book-import/packages/markdown-parser/src/markdown.js) | The only `unified().use(remarkParse).use(remarkGfm)` processor. CommonMark + GFM (tables, footnotes, strikethrough, task lists). Front matter, directives and MDX are **not** enabled — no source uses them. |
+| 2. Traversal + 4. Content | [parseFile.js](../tools/book-import/packages/markdown-parser/src/parseFile.js) | Walks each file's mdast in source order into heading items and content blocks, with source positions. Collects code nested in lists/blockquotes/footnotes. |
+| 3. Structure | [toc.js](../tools/book-import/packages/markdown-parser/src/toc.js), [buildOutlineByToc.js](../tools/book-import/packages/markdown-parser/src/buildOutlineByToc.js) | Chapters from the book's own contents page (below) — the only source of structure. |
+| 5. References | [extractTermList.js](../tools/book-import/packages/markdown-parser/src/extractTermList.js) | Glossary and symbol entries from the AST, de-duplicated with diagnostics. |
+| 6. Code | [finalize.js](../tools/book-import/packages/markdown-parser/src/finalize.js), [languages.js](../tools/book-import/packages/markdown-parser/src/languages.js), [analysis/](../tools/book-import/packages/markdown-parser/src/analysis/) | Ids, ownership, the `codeBlocks` index, language normalization; optional tree-sitter syntax analysis (`analyzeCodeBlocks`, async). |
+| 7. Validation | [diagnostics.js](../tools/book-import/packages/markdown-parser/src/diagnostics.js) | Authoring problems become diagnostics; parsing throws only for unreadable input or programmer errors. |
+| 8. Output | [index.js](../tools/book-import/packages/markdown-parser/src/index.js) | `parseBookDirectory(dir)` (sync), `parseBookPages(pages, metadata)` (same rules, pages already in memory), `analyzeCodeBlocks(result)`. |
 
 Each file is parsed once; ownership is assigned in one pass; all state (diagnostics, slugs, stacks) is local to a parse call. The only module-level state is the language/analyzer registry and the tree-sitter grammar cache.
 
@@ -51,7 +51,7 @@ Each file is parsed once; ownership is assigned in one pass; all state (diagnost
 
 ## Chapters and sections from organized folders
 
-**[buildOutlineByFolders.js](../book-import/packages/markdown-parser/src/buildOutlineByFolders.js)** — used when `markdown/` holds numbered or named book folders. The folders are the structure: no contents page is needed, and headings never create chapters or sections. Two layouts are read, and can be mixed in one book.
+**[buildOutlineByFolders.js](../tools/book-import/packages/markdown-parser/src/buildOutlineByFolders.js)** — used when `markdown/` holds numbered or named book folders. The folders are the structure: no contents page is needed, and headings never create chapters or sections. Two layouts are read, and can be mixed in one book.
 
 **Folders of pages** (as produced with [prompts/organize-book-markdown.md](./prompts/organize-book-markdown.md) and `npm run organize`):
 
@@ -96,10 +96,10 @@ Titles, numbers and parts:
 ### Splitting chapters into sections: `npm run organize`
 
 A book organized into chapter folders of pages, but without section folders
-yet, gets them from **[packages/organizer](../book-import/packages/organizer/)**:
+yet, gets them from **[packages/organizer](../tools/book-import/packages/organizer/)**:
 
 ```sh
-cd book-import
+cd tools/book-import
 npm run organize                       # the plan for the book in UPLOAD_BOOK_PATH; nothing changes
 npm run organize -- --show             # ... listing every section and the page/line it starts at
 npm run organize -- --apply            # back up markdown/, split, verify
@@ -153,7 +153,7 @@ folder to read, relative to `book.json` (default `markdown/`) - and
 `unmangle` (`"py"`, `"rust"`, `"js"`, `"java"` or `"sql"`): for a book whose
 code came out of the PDF as plain paragraphs, `dry-run`, `load`/`reload` and
 `import` first regenerate `markdown-cleaned/` from `markdown/` with
-[md-code-unmangler](../md-code-unmangler/) (deleting the old copy) and read
+[md-code-unmangler](../tools/md-code-unmangler/) (deleting the old copy) and read
 that; `markdown/` itself is never changed. It's found whether `UPLOAD_BOOK_PATH` is
 the book folder or its `markdown/` folder. Flags (`--title`, `--slug`,
 `--author`, `--category`, `--publish`) win over it; without it, title and
@@ -164,7 +164,7 @@ a wrong type stops the command with the problem named.
 
 Used for flat per-page Markdown (no numbered folders).
 
-**[toc.js](../book-import/packages/markdown-parser/src/toc.js)**, **[buildOutlineByToc.js](../book-import/packages/markdown-parser/src/buildOutlineByToc.js)**
+**[toc.js](../tools/book-import/packages/markdown-parser/src/toc.js)**, **[buildOutlineByToc.js](../tools/book-import/packages/markdown-parser/src/buildOutlineByToc.js)**
 
 A book's chapters are whatever its own table of contents lists. Headings in the pages are never used to decide what a chapter or section is — in PDF-converted Markdown their levels are unreliable (`# Listing 2-5. objectLiterals1.js`, `## Understanding Node.js` for a chapter).
 
@@ -177,7 +177,7 @@ A book's chapters are whatever its own table of contents lists. Headings in the 
    - An entry listed out of book order ("About the Author" listed first, printed last) goes to its only exact heading (`toc.out_of_order`); an entry past the last page file means an incomplete conversion (`toc.beyond_source`); one that can't be found at all stays with the previous element (`toc.unplaced_entry`).
 5. **Build elements:** pages before the first entry are *Front Matter*; each entry runs to the next entry's start and is **one section**. Its opening title heading(s) are consumed; every other heading stays in place as a `subheading` block.
 
-**Roles:** `chapter`, `part` (later chapters get its `partId`), `appendix` from the entry's label. An unnumbered entry whose whole title names a book part gets that role — `Preface`, `Foreword`, `Introduction`, `Acknowledgments`/`Acknowledgement`, `Glossary`/`Abbreviations`, `Symbols`, `Index`, `Bibliography`/`References`, `About the Author`, … ([roles.js](../book-import/packages/markdown-parser/src/roles.js)); any other is `front_matter` or `back_matter` by position.
+**Roles:** `chapter`, `part` (later chapters get its `partId`), `appendix` from the entry's label. An unnumbered entry whose whole title names a book part gets that role — `Preface`, `Foreword`, `Introduction`, `Acknowledgments`/`Acknowledgement`, `Glossary`/`Abbreviations`, `Symbols`, `Index`, `Bibliography`/`References`, `About the Author`, … ([roles.js](../tools/book-import/packages/markdown-parser/src/roles.js)); any other is `front_matter` or `back_matter` by position.
 
 ## Glossary and symbols
 
@@ -197,7 +197,7 @@ Every code block anywhere in the tree is in `codeBlocks` (see the invariants abo
 
 Three separate facts per record:
 
-- `recognizedLanguage` — the label maps to a registered language ([languages.js](../book-import/packages/markdown-parser/src/languages.js); extend with `registerLanguage({ id, name, aliases })`).
+- `recognizedLanguage` — the label maps to a registered language ([languages.js](../tools/book-import/packages/markdown-parser/src/languages.js); extend with `registerLanguage({ id, name, aliases })`).
 - `syntaxAnalysisSupported` — an analyzer is registered for it (and could be loaded).
 - `analysisStatus` — for this snippet: `unanalysed` (analysis not run, or the analyzer crashed → `code.analyzer_failed`), `unsupported` (no analyzer / unlabelled / unknown label), `analysed`, `parse_error` (syntax errors; `analysis` keeps partial facts, and `analysis.truncated` is true when the error runs to the end of the snippet — an example cut off by a page break).
 
@@ -292,8 +292,8 @@ Without the `# Contents` page: no chapters, and `toc.not_found` — "Chapters we
 ## Usage
 
 ```sh
-cd book-import
-npm install            # installs both workspace packages (and the tree-sitter grammars)
+cd tools/book-import
+npm install            # run at the repo root: installs every workspace (and the tree-sitter grammars)
 npm test               # parser tests (node --test)
 npm run dry-run        # the book in UPLOAD_BOOK_PATH (.env); writes book-output.md: contents, diagnostics, code analysis, and the book re-assembled by chapter
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // npm run organize [-- --apply] [--contents <path>] [--show]
 //
-// Splits the chapter folders of the book in UPLOAD_BOOK_PATH (book-import/.env)
+// Splits the chapter folders of the book in UPLOAD_BOOK_PATH (tools/book-import/.env)
 // into section folders. Without --apply it only prints the plan.
 //   --apply           back up the Markdown folder, split, verify byte-for-byte
 //   --contents <p>    the contents list, relative to the Markdown folder, when

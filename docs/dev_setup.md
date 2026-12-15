@@ -1,21 +1,22 @@
 # Running the full stack locally
 
-Three pieces: [book-import/](../book-import/) (one-off, already run — see [migration.md](./migration.md)), [backend/](../backend/), [frontend/](../frontend/).
+Install once, from the repo root: `npm install` (or `./loony install`). Every
+part is an npm workspace, so there is a single `node_modules` at the root and
+local packages like the markdown parser are linked into it.
+
+Three pieces: [tools/book-import/](../tools/book-import/) (one-off, already run — see [migration.md](./migration.md)), [backend/](../backend/), [frontend/](../frontend/).
 
 ## 1. Database
 
-Already loaded per [migration.md](./migration.md): schema applied, content loaded into a local Postgres database (`loony_library`). Re-run `cd book-import && npm run load` (book set by `UPLOAD_BOOK_PATH` in `book-import/.env`) only if the source markdown changes and you want to reload.
+Already loaded per [migration.md](./migration.md): schema applied, content loaded into a local Postgres database (`loony_library`). Re-run `./loony book load` (book set by `UPLOAD_BOOK_PATH` in `tools/book-import/.env`) only if the source markdown changes and you want to reload.
 
 ## 2. Backend
 
 The backend parses edited sections with book-import's markdown parser
-(`@loony-library/markdown-parser`, linked from `../book-import`), so install
-that workspace first:
+(`@loony-library/markdown-parser`, a workspace package the root install links in):
 
 ```sh
-(cd book-import && npm install)
 cd backend
-npm install
 cp .env.example .env   # set DATABASE_URL, plus AUTH_CLIENT_ID / AUTH_SECRET_KEY from loony-auth
 npm run migrate          # creates the schema (migrations/schema.sql) on an empty database
 npm start                # http://localhost:4000
@@ -29,7 +30,6 @@ Sign-in goes through loony-auth, so its `auth-api` has to be running (default `h
 
 ```sh
 cd frontend
-npm install
 # no env file needed: the dev server's API is http://localhost:4000 (see .env.example)
 npm run dev              # http://localhost:5173
 ```
@@ -49,7 +49,7 @@ from the repo root (`./loony help` lists it all):
 ./loony status              # what's running, on which port, and its log
 ./loony logs backend        # follow a log
 
-./loony install             # npm install everywhere, plus Playwright's Chromium
+./loony install             # npm ci at the root, plus Playwright's Chromium
 ./loony build-apps          # rebuild the frontend the backend serves
 ./loony lint                # lint the frontend
 ./loony test                # unit tests (or: ./loony test backend ...)
@@ -124,7 +124,7 @@ need loony-s3 or write to it.
 
 ```sh
 cd e2e
-npm install && npm run install-browser   # once: Playwright and Chromium
+npm run install-browser   # once: Chromium for Playwright
 npm test
 ```
 

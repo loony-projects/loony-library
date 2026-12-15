@@ -91,7 +91,7 @@ create table content_blocks (
                     ('paragraph', 'list', 'image', 'table', 'blockquote', 'subheading', 'code', 'html',
                      'thematic_break', 'footnote', 'definition', 'unknown')),
     sort_order  int not null,
-    content     jsonb not null,    -- shape depends on block_type, see book-import/packages/markdown-parser/src/parseFile.js
+    content     jsonb not null,    -- shape depends on block_type, see tools/book-import/packages/markdown-parser/src/parseFile.js
     tsv         tsvector generated always as (
                     to_tsvector('english', coalesce(content->>'text', ''))
                 ) stored,

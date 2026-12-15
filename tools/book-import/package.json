@@ -2,19 +2,14 @@
   "name": "loony-library-book-import",
   "version": "0.1.0",
   "private": true,
-  "description": "Workspace for turning a book's markdown source into the Postgres schema: packages/organizer (chapter folders -> section folders), packages/markdown-parser (markdown -> outline) and packages/migration (outline -> Postgres).",
+  "description": "Scripts for turning a book's markdown source into the Postgres schema: packages/organizer (chapter folders -> section folders), packages/markdown-parser (markdown -> outline) and packages/migration (outline -> Postgres).",
   "type": "module",
-  "workspaces": [
-    "packages/markdown-parser",
-    "packages/migration",
-    "packages/organizer"
-  ],
   "scripts": {
     "organize": "node packages/organizer/src/cli.js",
     "dry-run": "node packages/markdown-parser/src/cli.js --out book-output.md",
     "load": "node packages/migration/src/migrate.js",
     "reload": "node packages/migration/src/migrate.js --reload",
     "import": "node packages/migration/src/import.js",
-    "test": "npm test --workspaces --if-present"
+    "test": "for p in markdown-parser migration organizer; do (cd packages/$p && npm test) || exit 1; done"
   }
 }

@@ -15,7 +15,7 @@ await admin.query(`create schema ${SCHEMA}`);
 await admin.end();
 
 run("npm", ["run", "--silent", "migrate"], path.join(ROOT, "backend"));
-run("npm", ["run", "--silent", "load"], path.join(ROOT, "book-import"), {
+run("npm", ["run", "--silent", "load"], path.join(ROOT, "tools", "book-import"), {
   ...childEnv,
   UPLOAD_BOOK_PATH: path.join(ROOT, "e2e", "fixtures", "e2e-book"),
 });

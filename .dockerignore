@@ -6,6 +6,6 @@
 .run
 backend/data
 frontend/dist
-book-import/book-output.md
+tools/book-import/book-output.md
 docs
 *.log

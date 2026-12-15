@@ -92,7 +92,7 @@ async function loadedSlugs() {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  if (!process.env.DATABASE_URL) throw new UsageError("DATABASE_URL is not set in book-import/.env (see .env.example)");
+  if (!process.env.DATABASE_URL) throw new UsageError("DATABASE_URL is not set in tools/book-import/.env (see .env.example)");
   const root = path.resolve(args.folder);
   const books = findBooks(root);
   if (!books.length) throw new UsageError(`No books under ${root} (a book is a folder with a book.json or a markdown/ folder).`);

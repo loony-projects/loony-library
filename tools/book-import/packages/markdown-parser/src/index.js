@@ -87,12 +87,12 @@ function bookMetadata(sourceDir, files, overrides, diagnostics, manifest = {}) {
 
 export { UsageError } from "./errors.js";
 
-// The book to parse is always UPLOAD_BOOK_PATH from book-import/.env.
+// The book to parse is always UPLOAD_BOOK_PATH from tools/book-import/.env.
 export function bookDirFromEnv() {
   const dir = process.env.UPLOAD_BOOK_PATH?.trim();
-  if (!dir) throw new UsageError("UPLOAD_BOOK_PATH is not set. Put the book's Markdown directory in book-import/.env, e.g. UPLOAD_BOOK_PATH=/home/me/.output/NodeJs/Beginning_Nodejs/markdown");
+  if (!dir) throw new UsageError("UPLOAD_BOOK_PATH is not set. Put the book's Markdown directory in tools/book-import/.env, e.g. UPLOAD_BOOK_PATH=/home/me/.output/NodeJs/Beginning_Nodejs/markdown");
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
-    throw new UsageError(`UPLOAD_BOOK_PATH in book-import/.env is not a directory: ${dir}`);
+    throw new UsageError(`UPLOAD_BOOK_PATH in tools/book-import/.env is not a directory: ${dir}`);
   }
   return dir;
 }

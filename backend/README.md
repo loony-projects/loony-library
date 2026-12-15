@@ -3,7 +3,7 @@
 Express API serving Loony Library's book content out of Postgres — any number of books, each addressed by its own slug. See [../docs/dev_setup.md](../docs/dev_setup.md) for the full stack.
 
 ```sh
-npm install
+(cd .. && npm install)   # dependencies install at the repo root (npm workspaces)
 cp .env.example .env   # DATABASE_URL, PORT, CORS_ORIGIN, loony-auth client settings
 npm run migrate          # creates the schema (migrations/schema.sql) on an empty database
 npm start                # http://localhost:4000

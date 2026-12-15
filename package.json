@@ -1,0 +1,18 @@
+{
+  "name": "loony-library",
+  "private": true,
+  "description": "Loony Library: one npm workspace. `npm install` here installs every part into a single node_modules and links the local packages to each other.",
+  "workspaces": [
+    "backend",
+    "frontend",
+    "e2e",
+    "tools/book-import",
+    "tools/book-import/packages/markdown-parser",
+    "tools/book-import/packages/migration",
+    "tools/book-import/packages/organizer",
+    "tools/md-code-unmangler"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces --if-present"
+  }
+}

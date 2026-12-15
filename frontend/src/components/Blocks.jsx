@@ -6,7 +6,7 @@ import { highlightCode } from "../highlight";
 import { renderBlock, renderInline } from "../renderMarkdown";
 
 // Renders the block's own stored markdown (bold, italic, inline code,
-// links - see book-import/packages/markdown-parser/src/parseFile.js and backend/src/parseMarkdown.js,
+// links - see tools/book-import/packages/markdown-parser/src/parseFile.js and backend/src/parseMarkdown.js,
 // which keep the original source alongside the flattened `text` used for
 // search) instead of the flattened plain text, so what's on the page
 // matches what the editor's live preview already showed while writing it.
@@ -60,7 +60,7 @@ function BlockquoteBlock({ content }) {
 }
 
 // `language` is the parser's normalized id ("rust" for a ```rs or
-// ```rust,editable fence - see book-import/packages/markdown-parser/src/
+// ```rust,editable fence - see tools/book-import/packages/markdown-parser/src/
 // languages.js); `lang` is the label exactly as written, the only field on
 // blocks imported before normalization existed.
 function CodeBlock({ content }) {

@@ -22,11 +22,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: book-import/package-lock.json
       - run: npm ci
-        working-directory: book-import
       - run: npm test
-        working-directory: book-import
+        working-directory: tools/book-import
 
   md-code-unmangler:
     runs-on: ubuntu-latest
@@ -36,7 +34,7 @@ jobs:
         with:
           node-version: 24
       - run: npm test
-        working-directory: md-code-unmangler
+        working-directory: tools/md-code-unmangler
 
   backend:
     runs-on: ubuntu-latest
@@ -64,14 +62,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: |
-            book-import/package-lock.json
-            backend/package-lock.json
-      # The backend depends on book-import's markdown parser (file: link).
+      # One install for every workspace; it also links the backend to
+      # book-import's markdown parser.
       - run: npm ci
-        working-directory: book-import
-      - run: npm ci
-        working-directory: backend
       - run: npm test
         working-directory: backend
 
@@ -83,9 +76,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-        working-directory: frontend
       - run: npm run lint
         working-directory: frontend
       - run: npm test
@@ -118,19 +109,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: |
-            book-import/package-lock.json
-            backend/package-lock.json
-            frontend/package-lock.json
-            e2e/package-lock.json
       - run: npm ci
-        working-directory: book-import
-      - run: npm ci
-        working-directory: backend
-      - run: npm ci
-        working-directory: frontend
-      - run: npm ci
-        working-directory: e2e
       - run: npx playwright install --with-deps chromium
         working-directory: e2e
       # Loads the fixture book into a throwaway schema, builds the frontend,

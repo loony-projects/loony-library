@@ -38,7 +38,7 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!process.env.DATABASE_URL) {
-    throw new UsageError("DATABASE_URL is not set in book-import/.env (see .env.example)");
+    throw new UsageError("DATABASE_URL is not set in tools/book-import/.env (see .env.example)");
   }
   const bookDir = bookDirFromEnv();
   const unmangled = unmangleBook(bookDir);
