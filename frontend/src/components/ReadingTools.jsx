@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { sectionsInOrder } from "@/lib/toc";
+import { isMatter, sectionsInOrder, startSection } from "@/lib/toc";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -212,11 +212,17 @@ function NavCard({ to, label, title, next, lang }) {
   );
 }
 
-export function SectionNavigation({ id, slug, toc, lang }) {
+export function SectionNavigation({ id, slug, toc, lang, bookTitle }) {
   const sections = sectionsInOrder(toc);
   const i = sections.findIndex((s) => s.id === id);
-  const prev = i > 0 && sections[i - 1];
   const next = i >= 0 && i < sections.length - 1 && sections[i + 1];
+  // Where reading starts - the first page, the start page, or the first page
+  // after the front matter - "Previous" is the title page, not the
+  // copyright page before it.
+  const chapterOf = (s) => toc?.chapters.find((c) => c.id === s?.chapter_id);
+  const fromStart =
+    i === 0 || startSection(toc)?.id === id || (i > 0 && isMatter(chapterOf(sections[i - 1])) && !isMatter(chapterOf(sections[i])));
+  const prev = fromStart ? { title: bookTitle, to: `/${slug}`, label: "Title page" } : i > 0 && { ...sections[i - 1], to: `/${slug}/sections/${sections[i - 1].id}` };
   if (!prev && !next) return null;
   return (
     <nav
@@ -224,7 +230,7 @@ export function SectionNavigation({ id, slug, toc, lang }) {
       aria-label="Sequential reading"
     >
       {prev ? (
-        <NavCard to={`/${slug}/sections/${prev.id}`} label="Previous" title={prev.title} lang={lang} />
+        <NavCard to={prev.to} label={prev.label ?? "Previous"} title={prev.title} lang={lang} />
       ) : (
         <span className="hidden sm:block" />
       )}

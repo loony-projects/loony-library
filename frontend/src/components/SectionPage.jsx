@@ -18,11 +18,12 @@ import { imageFromClick } from "@/lib/images";
 import { OnThisPageAside, OnThisPageMenu } from "./OnThisPage";
 import { subheadingsOf } from "@/lib/headings";
 import { highlightTerms, holdInView } from "@/lib/jump";
-import { partOfChapter } from "@/lib/toc";
+import { partOfChapter, sectionsInOrder } from "@/lib/toc";
 import MarkdownEditor from "./MarkdownEditor";
 import useReadingPlace from "./useReadingPlace";
 import BlockLink from "./BlockLink";
 import ReadingProgress from "./ReadingProgress";
+import SearchBox from "./SearchBox";
 import PublishDialog from "./PublishDialog";
 import ReadingSkeleton from "./common/ReadingSkeleton";
 import { EmptyState, ErrorState } from "./common/States";
@@ -212,17 +213,27 @@ function SectionContent() {
   const anchors = new Map(headings.map((h) => [h.id, h.anchor]));
   const chapter = toc?.chapters.find((c) => c.id === section.chapter_id);
   const part = chapter ? partOfChapter(toc, chapter.id) : null;
+  // A chapter that is this one page says the same words as its heading:
+  // the breadcrumb leaves it out (the number moves above the heading).
+  const same = (a, b) => a?.trim().toLocaleLowerCase() === b?.trim().toLocaleLowerCase();
+  const echoesChapter = chapter && trail.length === 0 && same(chapter.title, section.title);
+  const crumbs = [part, echoesChapter ? null : chapter].filter(Boolean);
+  const order = sectionsInOrder(toc);
+  const onward = order[order.findIndex((x) => x.id === section.id) + 1] ?? null;
+  // A printed index points at page numbers, which mean nothing here.
+  const isIndex = /^index$/i.test(section.title.trim()) || chapter?.role === "index";
+  const eyebrow = section.numbering ? `§ ${section.numbering}` : echoesChapter && chapter.number ? `${chapter.role === "part" ? "Part" : "Chapter"} ${chapter.number}` : null;
 
   return (
     <article className="relative animate-in fade-in-0 duration-300">
       {!editing && <ReadingProgress value={progress} />}
       <OnThisPageAside headings={headings} lang={lang} />
-      {(chapter || trail.length > 0) && (
+      {(crumbs.length > 0 || trail.length > 0) && (
         <nav aria-label="Breadcrumb" className="mb-5">
           <ol lang={lang} className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
             {/* Part › Chapter › parent sections; the part and chapter open
                 at their first section. */}
-            {[part, chapter].filter(Boolean).map((c, i) => {
+            {crumbs.map((c, i) => {
               const first = c.sections[0];
               const label = `${c.number ? `${c.number}. ` : ""}${c.title}`;
               return (
@@ -240,7 +251,7 @@ function SectionContent() {
             })}
             {trail.map((b, i) => (
               <li key={b.id} className="flex items-center gap-1">
-                {(i > 0 || chapter) && <ChevronRight className="size-3.5 opacity-60" />}
+                {(i > 0 || crumbs.length > 0) && <ChevronRight className="size-3.5 opacity-60" />}
                 <Link
                   to={`/${bookSlug}/sections/${b.id}`}
                   className="rounded-sm transition-colors hover:text-foreground"
@@ -254,9 +265,9 @@ function SectionContent() {
       )}
 
       <header className="mb-10">
-        {section.numbering && (
+        {eyebrow && (
           <p className="mb-3 font-sans text-[13px] font-semibold tabular-nums tracking-wide text-primary">
-            § {section.numbering}
+            {eyebrow}
           </p>
         )}
         <h1 lang={lang} className="font-serif text-[2.1rem] font-medium leading-[1.12] tracking-[-0.015em] text-balance sm:text-[2.75rem]">
@@ -347,6 +358,15 @@ function SectionContent() {
           onDiscard={discard}
         />
       )}
+      {isIndex && blocks.length > 0 && !editing && (
+        <div className="no-print mb-8 grid gap-3 rounded-xl border bg-card p-4 sm:p-5">
+          <p className="text-[14px] text-muted-foreground">
+            This is the printed book’s index, and its page numbers don’t apply here. To find where a term is
+            discussed, search the book:
+          </p>
+          <SearchBox toc={toc} placeholder="A term from the index…" />
+        </div>
+      )}
       {editing && editor && editorReady ? (
         <MarkdownEditor
           title={
@@ -361,20 +381,28 @@ function SectionContent() {
       ) : blocks.length === 0 ? (
         <EmptyState
           className="section-content rounded-xl border border-dashed py-12"
-          title="Nothing here yet"
+          title={editor ? "Nothing here yet" : "A heading page"}
           description={
             children.length
               ? "This section is an introduction to the parts below."
               : editor
                 ? "Start writing this section."
-                : "This section has no content yet."
+                : "This page has no text of its own; the book goes on in the next page."
           }
           action={
-            editor &&
-            editorReady && (
+            editor && editorReady ? (
               <Button variant="outline" onClick={() => setEditing(true)}>
                 <Pencil /> Write
               </Button>
+            ) : (
+              // A heading-only page: the way on, rather than a dead end.
+              onward && (
+                <Button variant="outline" asChild>
+                  <Link to={`/${bookSlug}/sections/${onward.id}`}>
+                    Continue to <span lang={lang}>{onward.title}</span> <ChevronRight />
+                  </Link>
+                </Button>
+              )
             )
           }
         />
@@ -423,7 +451,7 @@ function SectionContent() {
       )}
       <ImageLightbox image={zoomed} onClose={() => setZoomed(null)} />
       <Annotations id={id} />
-      <SectionNavigation id={id} slug={bookSlug} toc={toc} lang={lang} />
+      <SectionNavigation id={id} slug={bookSlug} toc={toc} lang={lang} bookTitle={book?.title} />
     </article>
   );
 }

@@ -48,8 +48,10 @@ need extending.
 - [ ] **P2** Glossary in back pages under another name ("Last Pages" in
   Learning TypeScript) recognized from its `### term` + definition shape and
   loaded into the glossary table.
-- [ ] **P2** Index pages: drop them or turn them into a real index linking
-  to sections (they're page-number lists that mean nothing on the web).
+- [x] **P2** Index pages: say the page numbers don't apply, with a search box
+  for the book at the top.
+- [ ] **P3** Index pages as a real index: each entry linking to where it's
+  discussed (the converted text runs entries together; needs parsing).
 - [ ] **P3** Detect and drop running headers/footers and page numbers left by
   the PDF converter.
 

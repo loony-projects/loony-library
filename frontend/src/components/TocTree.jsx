@@ -167,6 +167,42 @@ export default function TocTree({
     // Front and back pages (copyright, contents, index...): a quieter row.
     const quiet = !isPart && isMatter(chapter);
     const listId = `toc-chapter-${chapter.id}`;
+    const rowText = cn(
+      "flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-1.5 py-2 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring",
+      isPart
+        ? "font-serif text-[15px] font-medium leading-snug"
+        : quiet
+          ? "py-1.5 text-[12.5px] leading-snug"
+          : "text-[13.5px] font-medium leading-snug",
+      isCurrent || isPart ? "text-foreground" : quiet ? "text-muted-foreground/80 hover:text-foreground" : "text-foreground/75 hover:text-foreground",
+    );
+    const actions = editor && (
+      <RowActions
+        addLabel="Add section"
+        deleteLabel={isPart ? "Delete part" : "Delete chapter"}
+        onAdd={() => {
+          open(chapter.id);
+          onAddSection(chapter.id);
+        }}
+        onDelete={() => onDeleteChapter(chapter.id, chapter.title)}
+      />
+    );
+    // A chapter that is a single page: a link to it, not a list of one.
+    const only = chapter.sections.length === 1 && chapter.sections[0].children.length === 0 ? chapter.sections[0] : null;
+    if (only)
+      return (
+        <div key={chapter.id} className="group/row flex items-center gap-1">
+          <NavLink
+            to={`/${bookSlug}/sections/${only.id}`}
+            className={({ isActive }) => cn(rowText, "pl-[1.625rem]", isActive && "bg-primary-soft text-primary-soft-foreground")}
+          >
+            {chapter.number && <span className="tabular-nums">{chapter.number}</span>}
+            <span className="min-w-0">{chapter.title}</span>
+            {read.has(only.id) && <Check aria-label="Read" className="ml-auto mt-0.5 size-3.5 shrink-0 text-muted-foreground/60" />}
+          </NavLink>
+          {actions}
+        </div>
+      );
     return (
       <div key={chapter.id}>
         <div className="group/row flex items-center gap-1">
@@ -175,15 +211,7 @@ export default function TocTree({
             onClick={() => toggle(chapter.id)}
             aria-expanded={isOpen}
             aria-controls={listId}
-            className={cn(
-              "flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-1.5 py-2 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring",
-              isPart
-                ? "font-serif text-[15px] font-medium leading-snug"
-                : quiet
-                  ? "py-1.5 text-[12.5px] leading-snug"
-                  : "text-[12px] font-semibold uppercase leading-snug tracking-[0.06em]",
-              isCurrent || isPart ? "text-foreground" : quiet ? "text-muted-foreground/80 hover:text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
+            className={rowText}
           >
             <ChevronRight
               aria-hidden
@@ -193,17 +221,7 @@ export default function TocTree({
             <span className="min-w-0">{chapter.title}</span>
             <ProgressRing {...chapterProgress(chapter, read)} />
           </button>
-          {editor && (
-            <RowActions
-              addLabel="Add section"
-              deleteLabel={isPart ? "Delete part" : "Delete chapter"}
-              onAdd={() => {
-                open(chapter.id);
-                onAddSection(chapter.id);
-              }}
-              onDelete={() => onDeleteChapter(chapter.id, chapter.title)}
-            />
-          )}
+          {actions}
         </div>
         {isOpen && (
           <ul id={listId} className="mb-2 ml-3.5 mt-0.5 grid gap-0.5 border-l pl-2">

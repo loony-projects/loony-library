@@ -16,7 +16,7 @@ const KINDS = [
   { id: "code", label: "Code" },
 ];
 
-export default function SearchBox({ onNavigate, toc }) {
+export default function SearchBox({ onNavigate, toc, placeholder = "Search this book…" }) {
   const { bookSlug } = useParams();
   const [q, setQ] = useState("");
   const [results, setResults] = useState([]);
@@ -118,7 +118,7 @@ export default function SearchBox({ onNavigate, toc }) {
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
-        placeholder="Search this book…"
+        placeholder={placeholder}
         value={q}
         onChange={onChange}
         onKeyDown={onKeyDown}

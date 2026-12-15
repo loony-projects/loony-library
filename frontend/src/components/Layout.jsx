@@ -160,26 +160,30 @@ function BookSidebar({ book, bookSlug, toc, error, editor, onCreate, tocHandlers
           )
         )}
       </div>
-      <div className="grid shrink-0 gap-1 border-t px-2.5 py-3">
-        <Link
-          to={`/${bookSlug}/glossary`}
-          onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] text-foreground/80 transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <BookText className="size-4 text-muted-foreground" />
-          {/glossary|dictionar/.test(book?.category_slug ?? "") ? "All terms" : "Abbreviations"}
-        </Link>
-        {toc && editor && (
-          <button
-            type="button"
-            onClick={onCreate}
-            className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13.5px] text-primary transition-colors hover:bg-primary-soft"
-          >
-            <Plus className="size-4" />
-            New chapter
-          </button>
-        )}
-      </div>
+      {(toc?.glossary_count > 0 || (toc && editor)) && (
+        <div className="grid shrink-0 gap-1 border-t px-2.5 py-3">
+          {toc?.glossary_count > 0 && (
+            <Link
+              to={`/${bookSlug}/glossary`}
+              onClick={onNavigate}
+              className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] text-foreground/80 transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <BookText className="size-4 text-muted-foreground" />
+              {/glossary|dictionar/.test(book?.category_slug ?? "") ? "All terms" : "Abbreviations"}
+            </Link>
+          )}
+          {toc && editor && (
+            <button
+              type="button"
+              onClick={onCreate}
+              className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13.5px] text-primary transition-colors hover:bg-primary-soft"
+            >
+              <Plus className="size-4" />
+              New chapter
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

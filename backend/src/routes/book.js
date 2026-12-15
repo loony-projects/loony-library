@@ -185,7 +185,12 @@ router.get("/books/:slug/toc", resolveBookId, async (req, res, next) => {
       }
     }
 
-    res.json({ chapters: [...byChapter.values()] });
+    // How many glossary terms the book has: the sidebar links to them only
+    // when there are some.
+    const {
+      rows: [{ n }],
+    } = await pool.query("select count(*)::int n from glossary_terms where book_id = $1", [req.bookId]);
+    res.json({ chapters: [...byChapter.values()], glossary_count: n });
   } catch (err) {
     next(err);
   }
