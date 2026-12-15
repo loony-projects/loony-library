@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { holdInView } from "@/lib/jump";
-import { markRead, savedPosition, savePosition } from "@/lib/readingState";
+import { markRead, noteVisit, savedPosition, savePosition } from "@/lib/readingState";
 
 const HEADER = 56; // the sticky header's height (Layout: h-14)
 const blocksIn = (root) => [...root.querySelectorAll("[data-block]")].map((w) => w.firstElementChild).filter(Boolean);
@@ -10,9 +10,14 @@ const blocksIn = (root) => [...root.querySelectorAll("[data-block]")].map((w) =>
 //   the page was opened at a particular place (`restore` false: a #link or
 //   a search match) or the section was read to the end last time;
 // - reaching the end of the text marks the section read;
+// - opening it notes it as the book's last-visited section;
 // - returns how far through the text the reader is (0..1), for the bar.
 export default function useReadingPlace({ bookSlug, sectionId, ready, restore }) {
   const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if (ready) noteVisit(bookSlug, sectionId);
+  }, [ready, bookSlug, sectionId]);
 
   useEffect(() => {
     if (!ready || !restore) return undefined;

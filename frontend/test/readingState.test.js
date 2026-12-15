@@ -45,3 +45,14 @@ test("sections read are kept per book, notify listeners, and give chapter progre
   resetReadCache();
   assert.ok(readSections("book", s).has("s1"), "read back from storage");
 });
+
+test("noteVisit / lastVisit: the section last opened in each book", async () => {
+  const { lastVisit, noteVisit } = await import("../src/lib/readingState.js");
+  const s = memoryStorage();
+  assert.equal(lastVisit("book", s), null);
+  noteVisit("book", "a", s, 100);
+  noteVisit("other", "x", s, 200);
+  noteVisit("book", "b", s, 300);
+  assert.deepEqual(lastVisit("book", s), { sectionId: "b", at: 300 });
+  assert.deepEqual(lastVisit("other", s), { sectionId: "x", at: 200 });
+});

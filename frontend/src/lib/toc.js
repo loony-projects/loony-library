@@ -46,3 +46,32 @@ export function partOfChapter(toc, chapterId) {
     if (node.chapters?.some((c) => c.id === chapterId)) return node;
   return null;
 }
+
+// Chapters that frame the book rather than being read through: shown quieter
+// in the contents, and skipped by "Start reading". Prefaces, introductions
+// and appendices are reading, so they're not here.
+const MATTER = new Set([
+  "front_matter", "cover", "half_title", "title_page", "copyright", "dedication", "epigraph", "toc", "acknowledgments",
+  "back_matter", "notes", "bibliography", "index", "about_author", "also_by", "symbols",
+]);
+export const isMatter = (chapter) => MATTER.has(chapter?.role);
+
+const OPENING_ROLES = new Set(["foreword", "preface", "prologue", "introduction"]);
+const OPENING_TITLE = /^(?:foreword|preface|prologue|introduction)\b/i;
+const MAIN_ROLES = new Set([null, undefined, "chapter", "interlude", "introduction"]);
+
+// Where "Start reading" goes: the preface or introduction if the book has
+// one (as its own chapter, or a page inside the front matter), else the
+// first chapter - past cover, copyright and contents pages. Falls back to
+// the very first section.
+export function startSection(toc) {
+  const chapters = toc?.chapters || [];
+  const opening = chapters.find((c) => OPENING_ROLES.has(c.role) && c.sections.length);
+  if (opening) return opening.sections[0];
+  for (const c of chapters.filter(isMatter)) {
+    const s = sectionsInOrder({ chapters: [c] }).find((x) => OPENING_TITLE.test(x.title));
+    if (s) return s;
+  }
+  const main = chapters.find((c) => MAIN_ROLES.has(c.role) && c.sections.length);
+  return main?.sections[0] ?? sectionsInOrder(toc)[0] ?? null;
+}

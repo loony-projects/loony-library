@@ -21,3 +21,9 @@ test("timeAgo says how long ago, then the date past a month", () => {
   assert.match(ago(86400), /yesterday/);
   assert.match(ago(40 * 86400), /2026/);
 });
+
+test("formatLanguage names Bodo even where the browser can't", async () => {
+  const { formatLanguage } = await import("../src/lib/format.js");
+  assert.equal(formatLanguage("brx"), "Bodo");
+  assert.equal(formatLanguage("und"), null);
+});

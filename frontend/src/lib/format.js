@@ -8,10 +8,14 @@ const languageNames = (() => {
 
 // "ta" -> "Tamil". "und" (undetermined, the migration default) -> null so
 // callers can simply skip it.
+// Languages some browsers have no name for (they echo the code back).
+const LANGUAGE_NAMES = { brx: "Bodo" };
+
 export function formatLanguage(code) {
   if (!code || code === "und") return null;
   try {
-    return languageNames?.of(code) || code;
+    const name = languageNames?.of(code);
+    return name && name !== code ? name : LANGUAGE_NAMES[code] || code;
   } catch {
     return code;
   }

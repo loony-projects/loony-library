@@ -72,7 +72,8 @@ test("keyboard: j/k move between sections, / searches, t hides the contents, ? l
   await page.goto("/e2e-test-book");
   const toc = page.getByRole("navigation", { name: "Table of contents" });
   await expect(toc).toBeVisible();
-  // Opening a book goes to its first section; wait for that before typing.
+  // Opening a book shows its title page; into the first section, then type.
+  await page.getByRole("link", { name: "Start reading" }).click();
   await expect(page).toHaveURL(/\/sections\//);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const first = page.url();
@@ -284,4 +285,25 @@ test("cover designer: a template and new words, saved as the book's cover image"
     for (const f of await fs.readdir(coverDir).catch(() => []))
       if (f.startsWith("e2e-test-book")) await fs.rm(path.join(coverDir, f));
   }
+});
+
+test("title page: the cover, a way in past the front pages, and back to where you were", async ({ page }) => {
+  await page.goto("/e2e-test-book");
+  await expect(page.getByRole("heading", { level: 1, name: BOOK })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Contents" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue reading" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Start reading" }).click();
+  await expect(page).toHaveURL(/\/sections\//);
+  await page.keyboard.press("j");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const there = page.url();
+  const title = await page.getByRole("heading", { level: 1 }).textContent();
+
+  // The cover in the sidebar leads back to the title page, which offers the way back.
+  await page.getByRole("link", { name: new RegExp(BOOK) }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: BOOK })).toBeVisible();
+  await expect(page.getByText(`You were at ${title.trim()}`)).toBeVisible();
+  await page.getByRole("link", { name: "Continue reading" }).click();
+  await expect(page).toHaveURL(there);
 });

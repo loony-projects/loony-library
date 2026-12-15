@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from "react";
 import { NavLink, useMatch, useParams } from "react-router-dom";
 import { Check, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { groupByParts } from "@/lib/toc";
+import { groupByParts, isMatter } from "@/lib/toc";
 import { chapterProgress, readSections, subscribeRead } from "@/lib/readingState";
 
 // How much of a chapter this device has read to the end: a ring that
@@ -140,8 +140,8 @@ export default function TocTree({
   const [expanded, setExpanded] = useState(() => new Set());
   // Open the current chapter whenever the reader moves into another one
   // (adjusting state during render, not in an effect). `null` = no chapter
-  // seen yet: the first one a page lands on - including the redirect from
-  // the book's address to its first section - is only highlighted.
+  // seen yet: the first one a page lands on (a link straight into the book)
+  // is only highlighted.
   const [openedFor, setOpenedFor] = useState(currentChapterId ?? null);
   if (currentChapterId !== openedFor && !(openedFor === null && currentChapterId === undefined)) {
     setOpenedFor(currentChapterId);
@@ -164,6 +164,8 @@ export default function TocTree({
   const renderChapter = (chapter, isPart = false) => {
     const isOpen = expanded.has(chapter.id);
     const isCurrent = chapter.id === currentChapterId;
+    // Front and back pages (copyright, contents, index...): a quieter row.
+    const quiet = !isPart && isMatter(chapter);
     const listId = `toc-chapter-${chapter.id}`;
     return (
       <div key={chapter.id}>
@@ -177,8 +179,10 @@ export default function TocTree({
               "flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-1.5 py-2 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring",
               isPart
                 ? "font-serif text-[15px] font-medium leading-snug"
-                : "text-[12px] font-semibold uppercase leading-snug tracking-[0.06em]",
-              isCurrent || isPart ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                : quiet
+                  ? "py-1.5 text-[12.5px] leading-snug"
+                  : "text-[12px] font-semibold uppercase leading-snug tracking-[0.06em]",
+              isCurrent || isPart ? "text-foreground" : quiet ? "text-muted-foreground/80 hover:text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <ChevronRight

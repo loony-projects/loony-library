@@ -47,6 +47,23 @@ export function savePosition(sectionId, position, storage = defaultStorage(), no
   store(storage, POSITIONS_KEY, all);
 }
 
+// ------------------------------------------------------- last visit
+
+const LAST_KEY = "loony-last";
+
+// The section last opened in each book on this device: the title page's
+// "Continue reading" for a reader who isn't signed in (and the newer of this
+// and the server's place for one who is).
+export function noteVisit(bookSlug, sectionId, storage = defaultStorage(), now = Date.now()) {
+  const all = load(storage, LAST_KEY, {});
+  if (all[bookSlug]?.sectionId === sectionId) return;
+  store(storage, LAST_KEY, { ...all, [bookSlug]: { sectionId, at: now } });
+}
+export function lastVisit(bookSlug, storage = defaultStorage()) {
+  const v = load(storage, LAST_KEY, {})[bookSlug];
+  return v ? { sectionId: v.sectionId, at: v.at } : null;
+}
+
 // ------------------------------------------------------- sections read
 
 const listeners = new Set();
