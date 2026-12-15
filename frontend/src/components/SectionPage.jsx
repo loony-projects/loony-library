@@ -13,6 +13,9 @@ import { api } from "../api";
 import { blocksToMarkdown } from "../markdown";
 import { formatDate, langAttr } from "@/lib/format";
 import Block from "./Blocks";
+import { OnThisPageAside, OnThisPageMenu } from "./OnThisPage";
+import { subheadingsOf } from "@/lib/headings";
+import { holdInView } from "@/lib/jump";
 import MarkdownEditor from "./MarkdownEditor";
 import ReadingSkeleton from "./common/ReadingSkeleton";
 import { EmptyState, ErrorState } from "./common/States";
@@ -90,6 +93,15 @@ function SectionContent() {
     }
   }, [location.state?.autoEdit, location.pathname, navigate]);
 
+  // A link to one of the section's headings (#anchor, see OnThisPage): jump
+  // to it once the section has rendered.
+  const loadedId = data?.section?.id;
+  useEffect(() => {
+    if (!loadedId || !location.hash) return undefined;
+    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    return el ? holdInView(el) : undefined;
+  }, [loadedId, location.hash]);
+
   if (error)
     return <ErrorState title="Couldn’t load this section" message={error} />;
   if (!data) return <ReadingSkeleton />;
@@ -136,10 +148,13 @@ function SectionContent() {
   }
 
   const trail = breadcrumbs.slice(0, -1);
+  const headings = editing ? [] : subheadingsOf(blocks);
+  const anchors = new Map(headings.map((h) => [h.id, h.anchor]));
   const chapter = toc?.chapters.find((c) => c.id === section.chapter_id);
 
   return (
-    <article className="animate-in fade-in-0 duration-300">
+    <article className="relative animate-in fade-in-0 duration-300">
+      <OnThisPageAside headings={headings} lang={lang} />
       {(chapter || trail.length > 0) && (
         <nav aria-label="Breadcrumb" className="mb-5">
           <ol lang={lang} className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
@@ -184,6 +199,7 @@ function SectionContent() {
             </>
           )}
           <div className="ml-auto flex flex-wrap items-center gap-1">
+            <OnThisPageMenu headings={headings} lang={lang} />
             <Tooltip content="Print chapter / PDF">
               <Button variant="ghost" size="icon-sm" asChild className="text-muted-foreground hover:text-foreground">
                 <Link to={`/${bookSlug}/print/${section.chapter_id}`} aria-label="Print chapter / PDF">
@@ -270,7 +286,7 @@ function SectionContent() {
       ) : (
         <div lang={lang} className="section-content reading">
           {blocks.map((block) => (
-            <Block key={block.id} block={block} />
+            <Block key={block.id} block={block} anchor={anchors.get(block.id)} />
           ))}
         </div>
       )}

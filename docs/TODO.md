@@ -95,7 +95,7 @@ need extending.
 ### Navigation
 - [x] **P1** Keyboard shortcuts: `j/k` next/previous section, `/` search,
   `t` toggle sidebar, `?` help.
-- [ ] **P2** "On this page" mini-outline of a section's subheadings, with
+- [x] **P2** "On this page" mini-outline of a section's subheadings, with
   scroll spy.
 - [ ] **P2** Progress bar per section and per chapter; % read on the
   sidebar's chapters.

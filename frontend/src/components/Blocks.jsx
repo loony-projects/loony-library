@@ -216,15 +216,21 @@ function HtmlBlock({ content }) {
 // personal prenominal prefixes:" or "{a-}:" inside a worked example) - kept
 // out of navigation, rendered in place as a minor heading instead. Keeps the
 // heading's bold/italic/code when it had any (content.markdown, inline only).
-function SubheadingBlock({ content }) {
+// `anchor` is its id for "On this page" links (see OnThisPage.jsx).
+function SubheadingBlock({ content, anchor }) {
   if (content.markdown)
     return (
       <h4
+        id={anchor}
         className="block-subheading"
         dangerouslySetInnerHTML={{ __html: renderInline(content.markdown) }}
       />
     );
-  return <h4 className="block-subheading">{content.text}</h4>;
+  return (
+    <h4 id={anchor} className="block-subheading">
+      {content.text}
+    </h4>
+  );
 }
 
 function ThematicBreakBlock() {
@@ -271,8 +277,8 @@ const RENDERERS = {
   unknown: UnknownBlock,
 };
 
-export default function Block({ block }) {
+export default function Block({ block, anchor }) {
   const Renderer = RENDERERS[block.block_type];
   if (!Renderer) return null;
-  return <Renderer content={block.content} />;
+  return <Renderer content={block.content} anchor={anchor} />;
 }

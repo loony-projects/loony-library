@@ -274,6 +274,8 @@
     font-weight: 600;
     letter-spacing: 0.02em;
     margin: 1.8em 0 0.6em;
+    /* "On this page" jumps land below the sticky header. */
+    scroll-margin-top: 5.5rem;
   }
   /* A subheading is semibold already: bold inside it must be heavier to show. */
   .reading .block-subheading strong {
