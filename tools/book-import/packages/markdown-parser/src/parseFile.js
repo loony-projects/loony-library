@@ -117,7 +117,7 @@ function blockForNode(node, ctx) {
 
   switch (node.type) {
     case "heading":
-      return withAst(headingItem(node, { position: positionOf(node, ctx.file), diagnostics: ctx.diagnostics }), node);
+      return withAst(headingItem(node, { position: positionOf(node, ctx.file), source, diagnostics: ctx.diagnostics }), node);
 
     case "table": {
       const rows = tableToRows(node, source);

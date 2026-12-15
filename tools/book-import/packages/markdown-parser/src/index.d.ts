@@ -52,7 +52,8 @@ export type ImageBlock = BlockBase<"image", { src: string; alt: string | null; c
 export type TableBlock = BlockBase<"table", { headers: string[]; rows: string[][]; markdown: string }>;
 export type ListBlock = BlockBase<"list", { ordered: boolean; items: string[]; markdown: string }>;
 export type BlockquoteBlock = BlockBase<"blockquote", { markdown: string }>;
-export type SubheadingBlock = BlockBase<"subheading", {}>;
+/** `markdown`: the heading's inline markdown, only when it has formatting. */
+export type SubheadingBlock = BlockBase<"subheading", { markdown?: string }>;
 export interface CodeContent {
   code: string;
   /** Fence label exactly as written (first word of the info string), never rewritten. */
@@ -212,6 +213,8 @@ export interface HeadingItem {
   level: number;
   numbering: string | null;
   title: string;
+  /** Inline markdown of the heading, only when it has formatting. */
+  markdown?: string;
   position?: SourcePosition;
 }
 export type ParsedItem = HeadingItem | (Omit<ContentBlock, "id"> & { id?: string });
@@ -237,6 +240,8 @@ export function parseBookPages(pages: { file: string | null; source: string }[],
 export function slugify(text: string): string;
 export function analyzeCodeBlocks<R extends BookParseResult>(result: R, options?: { diagnostics?: ParseDiagnostic[] }): Promise<R>;
 export function parseFile(source: string, options?: { file?: string | null; diagnostics?: Diagnostics | null }): ParsedItem[];
+/** Content of the `subheading` block a heading item becomes: `{ text }`, plus `markdown` when the heading has formatting. */
+export function subheadingContent(item: HeadingItem, text: string): { text: string; markdown?: string };
 export function astOf(item: object): unknown;
 export function summarize(result: BookParseResult): string;
 /** The readable report the CLI writes to book-output.md. */

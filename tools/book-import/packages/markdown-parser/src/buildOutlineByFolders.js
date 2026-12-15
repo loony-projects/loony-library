@@ -3,6 +3,7 @@ import path from "node:path";
 import { parseFile } from "./parseFile.js";
 import { normalizeRole, ROLES } from "./roles.js";
 import { slugify } from "./buildOutlineByToc.js";
+import { subheadingContent } from "./headings.js";
 
 // Stage 3 - book structure from folders, for a book already organized as
 // docs/prompts/organize-book-markdown.md describes:
@@ -267,7 +268,7 @@ function blocksOf(pages, consume = null) {
       if (item.kind === "block") blocks.push(item);
       else {
         const text = headingText(item);
-        if (text) blocks.push({ kind: "block", block_type: "subheading", content: { text }, position: item.position });
+        if (text) blocks.push({ kind: "block", block_type: "subheading", content: subheadingContent(item, text), position: item.position });
       }
     }
   }

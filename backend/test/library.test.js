@@ -194,7 +194,7 @@ test("API integration in isolated schema", async () => {
       `/sections/${rid}/draft`,
       {
         markdown:
-          '```js title="a.js"\nconst a = 1;\n```\n\n---\n\nNote[^1].\n\n[^1]: Footnote.',
+          '```js title="a.js"\nconst a = 1;\n```\n\n---\n\nNote[^1].\n\n[^1]: Footnote.\n\n## *Formatted* heading',
       },
       cookie,
     );
@@ -205,8 +205,13 @@ test("API integration in isolated schema", async () => {
     const richBlocks = (await call("GET", `/sections/${rid}`)).data.blocks;
     assert.deepEqual(
       richBlocks.map((b) => b.block_type),
-      ["code", "thematic_break", "paragraph", "footnote"],
+      ["code", "thematic_break", "paragraph", "footnote", "subheading"],
     );
+    // A heading keeps its inline formatting for the reader and the editor.
+    assert.deepEqual(richBlocks[4].content, {
+      text: "Formatted heading",
+      markdown: "*Formatted* heading",
+    });
     assert.deepEqual(
       [
         richBlocks[0].content.lang,

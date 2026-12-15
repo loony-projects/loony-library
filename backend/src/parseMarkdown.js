@@ -8,6 +8,9 @@
 // block, since editing a section's text doesn't change the book's section
 // tree.
 //
-// Requires book-import's workspace to be installed (`cd tools/book-import && npm
-// install`) - see docs/dev_setup.md.
-export { parseFile as parseMarkdown } from "@loony-library/markdown-parser";
+// The parser is a workspace package, installed by `npm install` at the repo
+// root - see docs/dev_setup.md.
+export {
+  parseFile as parseMarkdown,
+  subheadingContent,
+} from "@loony-library/markdown-parser";

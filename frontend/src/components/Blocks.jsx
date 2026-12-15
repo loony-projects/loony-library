@@ -214,8 +214,16 @@ function HtmlBlock({ content }) {
 
 // An in-book heading that isn't a real document section (e.g. "a) Adding
 // personal prenominal prefixes:" or "{a-}:" inside a worked example) - kept
-// out of navigation, rendered in place as a minor heading instead.
+// out of navigation, rendered in place as a minor heading instead. Keeps the
+// heading's bold/italic/code when it had any (content.markdown, inline only).
 function SubheadingBlock({ content }) {
+  if (content.markdown)
+    return (
+      <h4
+        className="block-subheading"
+        dangerouslySetInnerHTML={{ __html: renderInline(content.markdown) }}
+      />
+    );
   return <h4 className="block-subheading">{content.text}</h4>;
 }
 

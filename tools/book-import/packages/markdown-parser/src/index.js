@@ -20,6 +20,7 @@ import "./analysis/index.js"; // registers the built-in analyzers before any par
 //   and, optionally and asynchronously, 6c analyzeCodeBlocks (analysis/).
 
 export { parseFile, extractItems, astOf } from "./parseFile.js";
+export { subheadingContent } from "./headings.js";
 export { buildOutlineByToc, buildOutlineByFolders, slugify };
 export { readTableOfContents } from "./toc.js";
 export { extractTermList, extractTermEntries, collectTerms, termKey } from "./extractTermList.js";

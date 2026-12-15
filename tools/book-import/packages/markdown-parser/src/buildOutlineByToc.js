@@ -1,5 +1,6 @@
 import { readTableOfContents, cleanTocText, TOC_HEADINGS } from "./toc.js";
 import { normalizeRole } from "./roles.js";
+import { subheadingContent } from "./headings.js";
 
 // Stage 3 - book structure. Chapters come only from the book's own table of
 // contents: a page headed "Contents", "Table of Contents", "Contents at a
@@ -349,7 +350,7 @@ function element({ role, number, title, slug }, items, entry) {
     }
     const text = item.numbering ? `${item.numbering} ${item.title}` : item.title;
     if (!text) continue;
-    body.blocks.push({ kind: "block", block_type: "subheading", content: { text }, position: item.position });
+    body.blocks.push({ kind: "block", block_type: "subheading", content: subheadingContent(item, text), position: item.position });
   }
   return el;
 }

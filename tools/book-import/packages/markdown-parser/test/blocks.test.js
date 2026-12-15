@@ -113,3 +113,15 @@ test("every block records file and position", () => {
   assert.equal(code.position.start.line, 5);
   assert.equal(code.position.end.line, 7);
 });
+
+test("a heading's inline formatting survives as its subheading's markdown; plain headings stay text-only", () => {
+  const result = oneChapterBook("## Vol-1: Morphology *(Bases & Affixes)*\n\n## Plain one\n\n### **Bold** with `code`\n");
+  const subs = bodyOf(result).blocks.filter((b) => b.block_type === "subheading");
+  assert.deepEqual(subs.map((b) => b.content), [
+    { text: "Vol-1: Morphology (Bases & Affixes)", markdown: "Vol-1: Morphology *(Bases & Affixes)*" },
+    { text: "Plain one" },
+    { text: "Bold with code", markdown: "**Bold** with `code`" },
+  ]);
+  const [item] = parseFile("#### 4.2 *Verb+Verb*  Complex\nVerbs {#id}".replace("\n", " "));
+  assert.equal(item.markdown, "4.2 *Verb+Verb* Complex Verbs {#id}", "whitespace collapsed, numbering kept as written");
+});

@@ -18,7 +18,7 @@ function blockMarkdown(block, depth) {
   const { block_type: type, content } = block;
   switch (type) {
     case "subheading":
-      return `${"#".repeat(Math.min(depth + 1, MAX_HEADING))} ${content.text}`;
+      return `${"#".repeat(Math.min(depth + 1, MAX_HEADING))} ${content.markdown ?? content.text}`;
     case "image": {
       const line = `![${content.alt || ""}](${content.src})`;
       return content.caption ? `${line}\n\n*${content.caption}*` : line;

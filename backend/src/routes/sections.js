@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { pool } from "../db.js";
-import { parseMarkdown } from "../parseMarkdown.js";
+import { parseMarkdown, subheadingContent } from "../parseMarkdown.js";
 
 export const router = Router();
 
@@ -65,11 +65,10 @@ export async function replaceContentBlocks(client, sectionId, markdown) {
     const blockType = item.kind === "heading" ? "subheading" : item.block_type;
     const content =
       item.kind === "heading"
-        ? {
-            text: item.numbering
-              ? `${item.numbering}. ${item.title}`
-              : item.title,
-          }
+        ? subheadingContent(
+            item,
+            item.numbering ? `${item.numbering}. ${item.title}` : item.title,
+          )
         : item.content;
 
     const {

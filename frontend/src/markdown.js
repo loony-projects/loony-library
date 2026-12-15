@@ -6,7 +6,7 @@ function blockToMarkdown(block) {
   const { block_type, content } = block;
 
   if (block_type === "subheading") {
-    return `## ${content.text}`;
+    return `## ${content.markdown ?? content.text}`;
   }
 
   if (block_type === "image") {
