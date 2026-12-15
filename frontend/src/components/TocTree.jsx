@@ -1,7 +1,40 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { NavLink, useMatch, useParams } from "react-router-dom";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { groupByParts } from "@/lib/toc";
+import { chapterProgress, readSections, subscribeRead } from "@/lib/readingState";
+
+// How much of a chapter this device has read to the end: a ring that
+// fills, then a tick.
+function ProgressRing({ read, total }) {
+  if (!read || !total) return null;
+  const label = `${read} of ${total} sections read`;
+  if (read >= total)
+    return (
+      <span title={label} aria-label={label} role="img" className="ml-auto mt-px shrink-0 text-success">
+        <Check className="size-3.5" />
+      </span>
+    );
+  const r = 5;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 14 14" className="ml-auto mt-px size-3.5 shrink-0 -rotate-90" role="img" aria-label={label}>
+      <title>{label}</title>
+      <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2" className="stroke-border" />
+      <circle
+        cx="7"
+        cy="7"
+        r={r}
+        fill="none"
+        strokeWidth="2"
+        strokeLinecap="round"
+        className="stroke-primary/70"
+        strokeDasharray={`${(read / total) * length} ${length}`}
+      />
+    </svg>
+  );
+}
 import { useAccount } from "./Account";
 
 function RowActions({ addLabel, deleteLabel, onAdd, onDelete }) {
@@ -29,7 +62,7 @@ function RowActions({ addLabel, deleteLabel, onAdd, onDelete }) {
   );
 }
 
-function TocSection({ section, bookSlug, editor, onAddSubsection, onDeleteSection }) {
+function TocSection({ section, bookSlug, editor, read, onAddSubsection, onDeleteSection }) {
   return (
     <li>
       <div className="group/row flex items-center gap-1">
@@ -48,6 +81,9 @@ function TocSection({ section, bookSlug, editor, onAddSubsection, onDeleteSectio
             <span className="shrink-0 tabular-nums text-muted-foreground">{section.numbering}</span>
           )}
           <span className="min-w-0">{section.title}</span>
+          {read.has(section.id) && (
+            <Check aria-label="Read" className="ml-auto mt-0.5 size-3.5 shrink-0 text-muted-foreground/60" />
+          )}
         </NavLink>
         {editor && (
           <RowActions
@@ -66,6 +102,7 @@ function TocSection({ section, bookSlug, editor, onAddSubsection, onDeleteSectio
               section={child}
               bookSlug={bookSlug}
               editor={editor}
+              read={read}
               onAddSubsection={onAddSubsection}
               onDeleteSection={onDeleteSection}
             />
@@ -80,7 +117,8 @@ function containsSection(sections, id) {
   return sections.some((s) => s.id === id || containsSection(s.children, id));
 }
 
-// The book's contents: chapters only, each one opening to show its sections
+// The book's contents: chapters only (grouped under their parts, if the
+// book has any), each one opening to show its sections
 // when clicked. On opening a book every chapter starts collapsed (the one
 // being read is highlighted); after that, moving into another chapter -
 // next/previous, search, a link - opens that chapter by itself.
@@ -93,6 +131,7 @@ export default function TocTree({
 }) {
   const { bookSlug } = useParams();
   const { editor } = useAccount();
+  const read = useSyncExternalStore(subscribeRead, () => readSections(bookSlug));
   const match = useMatch("/:bookSlug/sections/:id");
   const currentChapterId = match
     ? chapters.find((c) => containsSection(c.sections, match.params.id))?.id
@@ -122,61 +161,82 @@ export default function TocTree({
 
   if (chapters.length === 0)
     return <p className="px-2.5 py-4 text-sm text-muted-foreground">No chapters yet.</p>;
+  const renderChapter = (chapter, isPart = false) => {
+    const isOpen = expanded.has(chapter.id);
+    const isCurrent = chapter.id === currentChapterId;
+    const listId = `toc-chapter-${chapter.id}`;
+    return (
+      <div key={chapter.id}>
+        <div className="group/row flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => toggle(chapter.id)}
+            aria-expanded={isOpen}
+            aria-controls={listId}
+            className={cn(
+              "flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-1.5 py-2 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring",
+              isPart
+                ? "font-serif text-[15px] font-medium leading-snug"
+                : "text-[12px] font-semibold uppercase leading-snug tracking-[0.06em]",
+              isCurrent || isPart ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <ChevronRight
+              aria-hidden
+              className={cn("mt-px size-3.5 shrink-0 transition-transform duration-150", isPart && "mt-1", isOpen && "rotate-90")}
+            />
+            {chapter.number && <span className="tabular-nums">{chapter.number}</span>}
+            <span className="min-w-0">{chapter.title}</span>
+            <ProgressRing {...chapterProgress(chapter, read)} />
+          </button>
+          {editor && (
+            <RowActions
+              addLabel="Add section"
+              deleteLabel={isPart ? "Delete part" : "Delete chapter"}
+              onAdd={() => {
+                open(chapter.id);
+                onAddSection(chapter.id);
+              }}
+              onDelete={() => onDeleteChapter(chapter.id, chapter.title)}
+            />
+          )}
+        </div>
+        {isOpen && (
+          <ul id={listId} className="mb-2 ml-3.5 mt-0.5 grid gap-0.5 border-l pl-2">
+            {chapter.sections.map((section) => (
+              <TocSection
+                key={section.id}
+                section={section}
+                bookSlug={bookSlug}
+                editor={editor}
+                read={read}
+                onAddSubsection={onAddSubsection}
+                onDeleteSection={onDeleteSection}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  };
+
+  // Parts (chapters with role "part") hold the chapters after them.
   return (
     <nav aria-label="Table of contents" className="grid gap-0.5">
-      {chapters.map((chapter) => {
-        const isOpen = expanded.has(chapter.id);
-        const isCurrent = chapter.id === currentChapterId;
-        const listId = `toc-chapter-${chapter.id}`;
-        return (
-          <div key={chapter.id}>
-            <div className="group/row flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => toggle(chapter.id)}
-                aria-expanded={isOpen}
-                aria-controls={listId}
-                className={cn(
-                  "flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-1.5 py-2 text-left text-[12px] font-semibold uppercase leading-snug tracking-[0.06em] transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring",
-                  isCurrent ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <ChevronRight
-                  aria-hidden
-                  className={cn("mt-px size-3.5 shrink-0 transition-transform duration-150", isOpen && "rotate-90")}
-                />
-                {chapter.number && <span className="tabular-nums">{chapter.number}</span>}
-                <span className="min-w-0">{chapter.title}</span>
-              </button>
-              {editor && (
-                <RowActions
-                  addLabel="Add section"
-                  deleteLabel="Delete chapter"
-                  onAdd={() => {
-                    open(chapter.id);
-                    onAddSection(chapter.id);
-                  }}
-                  onDelete={() => onDeleteChapter(chapter.id, chapter.title)}
-                />
-              )}
-            </div>
-            {isOpen && (
-              <ul id={listId} className="mb-2 ml-3.5 mt-0.5 grid gap-0.5 border-l pl-2">
-                {chapter.sections.map((section) => (
-                  <TocSection
-                    key={section.id}
-                    section={section}
-                    bookSlug={bookSlug}
-                    editor={editor}
-                    onAddSubsection={onAddSubsection}
-                    onDeleteSection={onDeleteSection}
-                  />
-                ))}
-              </ul>
+      {groupByParts(chapters).map((node) =>
+        node.chapters ? (
+          <div key={node.id} role="group" aria-label={node.title} className="mt-2 first:mt-0">
+            {renderChapter(node, true)}
+            {node.chapters.length > 0 && (
+              <div className="ml-2 grid gap-0.5 border-l border-border/70 pl-1.5">
+                {node.chapters.map((c) => renderChapter(c))}
+              </div>
             )}
           </div>
-        );
-      })}
+        ) : (
+          renderChapter(node)
+        ),
+      )}
     </nav>
   );
 }

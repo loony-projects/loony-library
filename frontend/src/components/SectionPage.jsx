@@ -18,7 +18,11 @@ import { imageFromClick } from "@/lib/images";
 import { OnThisPageAside, OnThisPageMenu } from "./OnThisPage";
 import { subheadingsOf } from "@/lib/headings";
 import { highlightTerms, holdInView } from "@/lib/jump";
+import { partOfChapter } from "@/lib/toc";
 import MarkdownEditor from "./MarkdownEditor";
+import useReadingPlace from "./useReadingPlace";
+import BlockLink from "./BlockLink";
+import ReadingProgress from "./ReadingProgress";
 import PublishDialog from "./PublishDialog";
 import ReadingSkeleton from "./common/ReadingSkeleton";
 import { EmptyState, ErrorState } from "./common/States";
@@ -101,10 +105,25 @@ function SectionContent() {
   // A link to one of the section's headings (#anchor, see OnThisPage): jump
   // to it once the section has rendered.
   const loadedId = data?.section?.id;
+  // Or to a block (#b-1a2b3c4d: the start of its id, see BlockLink), which
+  // flashes like a search match.
   useEffect(() => {
     if (!loadedId || !location.hash) return undefined;
-    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    return el ? holdInView(el) : undefined;
+    const hash = decodeURIComponent(location.hash.slice(1));
+    const block = /^b-([0-9a-f]{8})$/.exec(hash)?.[1];
+    const el = block
+      ? document.querySelector(`.section-content [data-block^="${block}"]`)?.firstElementChild
+      : document.getElementById(hash);
+    if (!el) return undefined;
+    const release = holdInView(el, { block: block ? "center" : "start" });
+    if (!block) return release;
+    el.classList.add("search-target");
+    const unflash = setTimeout(() => el.classList.remove("search-target"), 2600);
+    return () => {
+      release();
+      clearTimeout(unflash);
+      el.classList.remove("search-target");
+    };
   }, [loadedId, location.hash]);
 
   // Opened from a search result (state.match: the matching block and the
@@ -127,6 +146,13 @@ function SectionContent() {
       target.classList.remove("search-target");
     };
   }, [loadedId, match, editing]);
+
+  const progress = useReadingPlace({
+    bookSlug,
+    sectionId: id,
+    ready: Boolean(loadedId) && !editing,
+    restore: !location.hash && !match,
+  });
 
   if (error)
     return <ErrorState title="Couldn’t load this section" message={error} />;
@@ -185,19 +211,33 @@ function SectionContent() {
   const headings = editing ? [] : subheadingsOf(blocks);
   const anchors = new Map(headings.map((h) => [h.id, h.anchor]));
   const chapter = toc?.chapters.find((c) => c.id === section.chapter_id);
+  const part = chapter ? partOfChapter(toc, chapter.id) : null;
 
   return (
     <article className="relative animate-in fade-in-0 duration-300">
+      {!editing && <ReadingProgress value={progress} />}
       <OnThisPageAside headings={headings} lang={lang} />
       {(chapter || trail.length > 0) && (
         <nav aria-label="Breadcrumb" className="mb-5">
           <ol lang={lang} className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
-            {chapter && (
-              <li className="font-medium text-foreground/70">
-                {chapter.number ? `${chapter.number}. ` : ""}
-                {chapter.title}
-              </li>
-            )}
+            {/* Part › Chapter › parent sections; the part and chapter open
+                at their first section. */}
+            {[part, chapter].filter(Boolean).map((c, i) => {
+              const first = c.sections[0];
+              const label = `${c.number ? `${c.number}. ` : ""}${c.title}`;
+              return (
+                <li key={c.id} className="flex items-center gap-1 font-medium text-foreground/70">
+                  {i > 0 && <ChevronRight className="size-3.5 opacity-60" />}
+                  {first && first.id !== section.id ? (
+                    <Link to={`/${bookSlug}/sections/${first.id}`} className="rounded-sm transition-colors hover:text-foreground">
+                      {label}
+                    </Link>
+                  ) : (
+                    label
+                  )}
+                </li>
+              );
+            })}
             {trail.map((b, i) => (
               <li key={b.id} className="flex items-center gap-1">
                 {(i > 0 || chapter) && <ChevronRight className="size-3.5 opacity-60" />}
@@ -356,6 +396,7 @@ function SectionContent() {
           ))}
         </div>
       )}
+      {blocks.length > 0 && !editing && <BlockLink key={id} />}
 
       {children.length > 0 && (
         <nav aria-labelledby="in-this-section" className="mt-14">

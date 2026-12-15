@@ -4,8 +4,12 @@
 // changes size - images and fonts above it finish loading afterwards and
 // would push it away - until that settles (3s) or the reader scrolls
 // themselves. Returns a function that stops holding it.
-export function holdInView(el, { block = "start" } = {}) {
-  const place = () => el.scrollIntoView({ block });
+// `offset` (px) puts el's top that far below the window's top instead.
+export function holdInView(el, { block = "start", offset } = {}) {
+  const place = () =>
+    offset === undefined
+      ? el.scrollIntoView({ block })
+      : window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset });
   place();
   const resized = new ResizeObserver(place);
   resized.observe(el.closest(".section-content") ?? document.body);

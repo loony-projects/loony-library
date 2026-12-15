@@ -437,6 +437,8 @@ export default function Layout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-md backdrop-saturate-150">
+          {/* SectionPage's reading progress bar (ReadingProgress.jsx). */}
+          <div id="reading-progress" className="absolute inset-x-0 -bottom-px" />
           <div className="flex h-14 items-center gap-2 px-3 sm:px-5">
             <Button
               variant="ghost"

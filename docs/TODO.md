@@ -97,14 +97,20 @@ need extending.
   `t` toggle sidebar, `?` help.
 - [x] **P2** "On this page" mini-outline of a section's subheadings, with
   scroll spy.
-- [ ] **P2** Progress bar per section and per chapter; % read on the
-  sidebar's chapters.
-- [ ] **P2** Group chapters under their parts in the sidebar: store each
-  chapter's part (`chapters.part_id`; the parser already knows it) and
-  nest them in TocTree - parts show as entries between chapters today.
-- [ ] **P2** Breadcrumbs: Book › Part › Chapter › Section.
-- [ ] **P2** Deep links to a paragraph or code block (copy link on hover).
-- [ ] **P2** Remember scroll position inside a section, not just the section.
+- [x] **P2** Progress bar per section (under the header) and per chapter
+  (a ring in the sidebar; sections read to the end get a tick). Per device
+  (localStorage).
+- [x] **P2** Group chapters under their parts in the sidebar: derived from
+  the chapters' roles (a part holds the chapters after it), no schema
+  change (lib/toc.js groupByParts).
+- [x] **P2** Breadcrumbs: Part › Chapter › parent sections, linked (the
+  book's title is already in the header).
+- [x] **P2** Deep links to a paragraph or code block (copy link on hover;
+  `#b-` + the block id's first 8 characters). Republishing a section gives
+  its blocks new ids, so older links then open at the top.
+- [ ] **P3** The same on touch screens (no hover there).
+- [x] **P2** Remember the position inside a section (the block at the top,
+  per device); a section read to the end opens at the top again.
 - [ ] **P3** Sidebar filter: type to find a chapter or section by name.
 - [ ] **P3** Reading time estimate per section and chapter.
 

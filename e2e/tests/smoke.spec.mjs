@@ -222,3 +222,25 @@ test("editing workflow: review and publish, discard, split and merge, publish se
   await expect(page.getByRole("heading", { name: "Recent activity" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: /You published/ }).first()).toBeVisible();
 });
+
+test("reading place: a #b- link flashes its paragraph; a section read to the end is ticked", async ({ page }) => {
+  const flat = (nodes) => nodes.flatMap((n) => [n, ...flat(n.children || [])]);
+  const { chapters } = await (await page.request.get("/api/books/e2e-test-book/toc")).json();
+  const section = flat(chapters.flatMap((c) => c.sections)).find((s) => s.title.includes("Installing"));
+  const { blocks } = await (await page.request.get(`/api/sections/${section.id}`)).json();
+  const paragraph = blocks.find((b) => b.block_type === "paragraph");
+
+  await page.goto(`/e2e-test-book/sections/${section.id}#b-${paragraph.id.slice(0, 8)}`);
+  const target = page.locator(`[data-block="${paragraph.id}"] > *`);
+  await expect(target).toHaveClass(/search-target/);
+  await expect(target).toBeInViewport();
+
+  // The whole (short) section is on screen: after a moment it counts as read.
+  const toc = page.getByRole("navigation", { name: "Table of contents" });
+  const chapter = chapters.find((c) => c.id === section.chapter_id);
+  const ring = toc.getByRole("button", { name: new RegExp(chapter.title) }).getByRole("img", { name: /of \d+ sections read/ });
+  await expect(ring).toBeVisible({ timeout: 5000 });
+  await toc.getByRole("button", { name: new RegExp(chapter.title) }).click();
+  await expect(toc.getByRole("link", { name: new RegExp(section.title) }).getByLabel("Read")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Progress through this section" })).toHaveAttribute("aria-valuenow", "100");
+});

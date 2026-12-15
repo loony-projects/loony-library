@@ -154,7 +154,7 @@ router.get("/books/:slug", resolveBookId, async (req, res, next) => {
 router.get("/books/:slug/toc", resolveBookId, async (req, res, next) => {
   try {
     const { rows: chapters } = await pool.query(
-      `select c.id, c.number, c.slug, c.title, c.sort_order
+      `select c.id, c.number, c.slug, c.title, c.sort_order, c.role
        from chapters c where c.book_id = $1 and ($2 or exists (select 1 from sections s join books b on b.id=c.book_id where s.chapter_id=c.id and ${publishedSQL})) order by c.sort_order`,
       [req.bookId, req.user?.role === "editor"],
     );
