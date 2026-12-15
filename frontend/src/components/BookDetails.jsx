@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Bookmark, Download, Heart, Loader2, Printer, Star } from "lucide-react";
 import { api } from "../api";
 import { useAccount } from "./Account";
-import { formatLanguage, initials, plural } from "@/lib/format";
+import { formatLanguage, initials, langAttr, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import BookCover from "./library/BookCover";
 import CategoryPicker from "./library/CategoryPicker";
@@ -156,7 +156,7 @@ function BookDetailsBody({ book, refresh }) {
           <BookCover book={book} />
         </div>
         <div className="min-w-0 pt-1">
-          <h2 className="font-serif text-2xl font-medium leading-tight tracking-tight">{book.title}</h2>
+          <h2 lang={langAttr(book.language)} className="font-serif text-2xl font-medium leading-tight tracking-tight">{book.title}</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {book.authors?.length
               ? book.authors.map((a, i) => (

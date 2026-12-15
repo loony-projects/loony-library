@@ -17,10 +17,12 @@ import { Tooltip } from "@/components/ui/tooltip";
 const STORAGE_KEY = "reading-settings";
 
 // Reading fonts, all self-hosted (see index.css). `family` is applied to the
-// reading text through --reading-font.
+// reading text through --reading-font. The serif ones fall back to Noto
+// Serif Devanagari for Bodo/Hindi text; the sans ones use the system's
+// Devanagari sans.
 const FONTS = [
-  { id: "newsreader", name: "Newsreader", note: "Serif", family: '"Newsreader Variable", Georgia, serif' },
-  { id: "literata", name: "Literata", note: "Book serif", family: '"Literata Variable", Georgia, serif' },
+  { id: "newsreader", name: "Newsreader", note: "Serif", family: '"Newsreader Variable", "Noto Serif Devanagari Variable", Georgia, serif' },
+  { id: "literata", name: "Literata", note: "Book serif", family: '"Literata Variable", "Noto Serif Devanagari Variable", Georgia, serif' },
   { id: "geist", name: "Geist", note: "Sans-serif", family: '"Geist Variable", ui-sans-serif, system-ui, sans-serif' },
   { id: "atkinson", name: "Atkinson Hyperlegible", note: "High legibility", family: '"Atkinson Hyperlegible Next Variable", ui-sans-serif, sans-serif' },
   { id: "opendyslexic", name: "OpenDyslexic", note: "Dyslexia-friendly", family: '"OpenDyslexic", ui-sans-serif, sans-serif' },

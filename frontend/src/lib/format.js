@@ -17,6 +17,19 @@ export function formatLanguage(code) {
   }
 }
 
+// A book's language as a `lang` attribute value (BCP 47, e.g. "brx", "hi"),
+// for elements that hold the book's own text - so screen readers pronounce
+// it and the browser hyphenates and picks fonts for that language. Undefined
+// (no attribute) for "und" or a code the browser doesn't accept.
+export function langAttr(code) {
+  if (!code || code === "und") return undefined;
+  try {
+    return Intl.getCanonicalLocales(code)[0];
+  } catch {
+    return undefined;
+  }
+}
+
 export function plural(count, word, pluralWord = `${word}s`) {
   return `${count} ${count === 1 ? word : pluralWord}`;
 }

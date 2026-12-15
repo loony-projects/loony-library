@@ -23,6 +23,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { sectionsInOrder } from "@/lib/toc";
 import { SHORTCUTS, useShortcuts } from "./useShortcuts";
+import { langAttr } from "@/lib/format";
 
 // Flattens every section id in the TOC (at any depth) into one set, so a
 // delete handler can tell whether the section currently being viewed still
@@ -115,7 +116,7 @@ function BookSidebar({ book, bookSlug, toc, error, editor, onCreate, tocHandlers
               <div className="w-12 shrink-0">
                 <BookCover book={book} className="shadow-sm" />
               </div>
-              <div className="min-w-0 pt-0.5">
+              <div lang={langAttr(book.language)} className="min-w-0 pt-0.5">
                 <p className="font-serif text-[17px] font-medium leading-snug group-hover:text-primary">
                   {book.title}
                 </p>
@@ -145,7 +146,9 @@ function BookSidebar({ book, bookSlug, toc, error, editor, onCreate, tocHandlers
           </p>
         )}
         {toc ? (
-          <TocTree chapters={toc.chapters} {...tocHandlers} />
+          <div lang={langAttr(book?.language)}>
+            <TocTree chapters={toc.chapters} {...tocHandlers} />
+          </div>
         ) : (
           !error && (
             <div className="grid gap-2.5 px-2.5" aria-label="Loading contents">
@@ -445,7 +448,7 @@ export default function Layout() {
             >
               <Menu />
             </Button>
-            <p className="min-w-0 flex-1 truncate font-serif text-[16px] font-medium lg:text-[15px] lg:font-normal lg:text-muted-foreground">
+            <p lang={langAttr(book?.language)} className="min-w-0 flex-1 truncate font-serif text-[16px] font-medium lg:text-[15px] lg:font-normal lg:text-muted-foreground">
               {book?.title}
             </p>
             <div className="flex items-center gap-1">

@@ -191,7 +191,7 @@ export function Annotations({ id }) {
   );
 }
 
-function NavCard({ to, label, title, next }) {
+function NavCard({ to, label, title, next, lang }) {
   return (
     <Link
       to={to}
@@ -205,14 +205,14 @@ function NavCard({ to, label, title, next }) {
         {label}
         {next && <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />}
       </span>
-      <span className="line-clamp-2 font-serif text-[17px] font-medium leading-snug group-hover:text-primary">
+      <span lang={lang} className="line-clamp-2 font-serif text-[17px] font-medium leading-snug group-hover:text-primary">
         {title}
       </span>
     </Link>
   );
 }
 
-export function SectionNavigation({ id, slug, toc }) {
+export function SectionNavigation({ id, slug, toc, lang }) {
   const sections = sectionsInOrder(toc);
   const i = sections.findIndex((s) => s.id === id);
   const prev = i > 0 && sections[i - 1];
@@ -224,11 +224,11 @@ export function SectionNavigation({ id, slug, toc }) {
       aria-label="Sequential reading"
     >
       {prev ? (
-        <NavCard to={`/${slug}/sections/${prev.id}`} label="Previous" title={prev.title} />
+        <NavCard to={`/${slug}/sections/${prev.id}`} label="Previous" title={prev.title} lang={lang} />
       ) : (
         <span className="hidden sm:block" />
       )}
-      {next && <NavCard next to={`/${slug}/sections/${next.id}`} label="Next" title={next.title} />}
+      {next && <NavCard next to={`/${slug}/sections/${next.id}`} label="Next" title={next.title} lang={lang} />}
     </nav>
   );
 }

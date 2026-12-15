@@ -9,6 +9,10 @@
 @import "@fontsource-variable/literata/wght-italic.css";
 @import "@fontsource-variable/atkinson-hyperlegible-next";
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css";
+/* Devanagari (Bodo, Hindi) for the serif reading fonts, which have no
+   Devanagari glyphs; its unicode-range means only pages with Devanagari
+   text download it. */
+@import "@fontsource-variable/noto-serif-devanagari";
 @import "@fontsource/opendyslexic/400.css";
 @import "@fontsource/opendyslexic/400-italic.css";
 @import "@fontsource/opendyslexic/700.css";
@@ -128,7 +132,7 @@
 
 @theme inline {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  --font-serif: "Newsreader Variable", "Noto Serif Devanagari Variable", "Iowan Old Style", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
     monospace;
 
@@ -455,6 +459,14 @@
     border-radius: 3px;
     padding: 0 0.15em;
   }
+}
+
+/* Letter-spacing (tracking-* utilities, uppercase labels) pulls Devanagari
+   letters apart and breaks the headline that joins them. Off for the book
+   text of Devanagari-script languages (lang comes from the book, see
+   langAttr). Unlayered, so it wins over the utilities. */
+:is(:lang(brx), :lang(hi), :lang(mr), :lang(ne), :lang(sa), :lang(mai), :lang(doi), :lang(kok)) {
+  letter-spacing: normal;
 }
 
 /* Syntax highlighting (highlight.js classes), themed with our tokens. */

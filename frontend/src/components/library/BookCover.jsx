@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "@/api";
 import { coverPalette } from "@/coverArt";
 import { cn } from "@/lib/utils";
+import { langAttr } from "@/lib/format";
 
 // A book-shaped cover: the real image when there is one, otherwise a
 // typeset "cloth binding" generated from the book's slug. Sized by its
@@ -28,7 +29,7 @@ export default function BookCover({ book, className, ...props }) {
           className="absolute inset-0 size-full object-cover"
         />
       ) : (
-        <div className="absolute inset-0 flex flex-col px-[10cqw] pb-[10cqw] pt-[13cqw]">
+        <div lang={langAttr(book.language)} className="absolute inset-0 flex flex-col px-[10cqw] pb-[10cqw] pt-[13cqw]">
           <span
             className="block h-[1.5cqw] min-h-px w-[16cqw]"
             style={{ background: palette.accent }}

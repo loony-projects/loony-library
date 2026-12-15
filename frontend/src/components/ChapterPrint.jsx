@@ -6,6 +6,7 @@ import Block from "./Blocks";
 import ReadingSkeleton from "./common/ReadingSkeleton";
 import { ErrorState } from "./common/States";
 import { Button } from "@/components/ui/button";
+import { langAttr } from "@/lib/format";
 
 export default function ChapterPrint() {
   const { bookSlug, chapterId } = useParams();
@@ -13,9 +14,11 @@ export default function ChapterPrint() {
     [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    api
-      .toc(bookSlug)
-      .then(async (toc) => {
+    Promise.all([
+      api.toc(bookSlug),
+      api.books().then((d) => d.books.find((b) => b.slug === bookSlug)),
+    ])
+      .then(async ([toc, book]) => {
         const chapter =
           chapterId === "all"
             ? {
@@ -33,7 +36,7 @@ export default function ChapterPrint() {
         }
         walk(chapter.sections);
         const sections = await Promise.all(ids.map((id) => api.section(id)));
-        if (active) setData({ chapter, sections });
+        if (active) setData({ chapter, sections, lang: langAttr(book?.language) });
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -65,7 +68,7 @@ export default function ChapterPrint() {
           </>
         )}
         {data && (
-          <div className="reading">
+          <div lang={data.lang} className="reading">
             <h1 className="!mt-0 font-serif text-[2.4em] font-medium tracking-tight">
               {data.chapter.title}
             </h1>

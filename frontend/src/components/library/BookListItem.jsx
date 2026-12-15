@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
-import { formatLanguage, plural } from "@/lib/format";
+import { formatLanguage, langAttr, plural } from "@/lib/format";
 import BookCover from "./BookCover";
 import { Rating, ShelfChips } from "./BookStatus";
 
@@ -22,7 +22,7 @@ export default function BookListItem({ book, shelf, reading }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-serif text-lg font-medium leading-snug tracking-[-0.005em] transition-colors group-hover:text-primary">
+          <h3 lang={langAttr(book.language)} className="font-serif text-lg font-medium leading-snug tracking-[-0.005em] transition-colors group-hover:text-primary">
             {book.title}
           </h3>
           {book.status === "draft" && <Badge variant="secondary">Draft</Badge>}

@@ -218,10 +218,10 @@ need extending.
 
 - [ ] **P2** UI translation (i18n) — at least English and Bodo, since the
   library already has Bodo and Bodo-glossary categories.
-- [ ] **P2** Per-book `lang` attribute and fonts for Bodo/Devanagari text.
+- [x] **P2** Per-book `lang` attribute and fonts for Bodo/Devanagari text.
 - [ ] **P2** Accessibility audit (axe in CI): headings order, contrast of all
   12 colour presets, focus styles, screen-reader labels on icon buttons.
-- [ ] **P3** Dyslexia-friendly font option.
+- [x] **P3** Dyslexia-friendly font option.
 
 ---
 
@@ -263,7 +263,7 @@ need extending.
   show their effect.
 - [ ] **P2** Frontend component tests (Vitest + Testing Library) for TocTree,
   SearchBox, ReadingTools.
-- [ ] **P2** md-code-unmangler tests in CI.
+- [x] **P2** md-code-unmangler tests in CI.
 - [ ] **P3** Visual regression tests for the colour presets.
 
 ---
@@ -278,7 +278,7 @@ need extending.
   (Sentry).
 - [ ] **P2** Health and readiness endpoints for Docker.
 - [ ] **P3** Metrics: request latency, slow queries, search volume.
-- [ ] **P3** Object storage (S3-compatible) for images instead of local disk.
+- [x] **P3** Object storage (S3-compatible) for images instead of local disk.
 
 ---
 

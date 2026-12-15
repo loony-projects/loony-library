@@ -11,7 +11,7 @@ import {
 import { ChevronRight, History, Pencil, Printer, RotateCcw, Upload } from "lucide-react";
 import { api } from "../api";
 import { blocksToMarkdown } from "../markdown";
-import { formatDate } from "@/lib/format";
+import { formatDate, langAttr } from "@/lib/format";
 import Block from "./Blocks";
 import MarkdownEditor from "./MarkdownEditor";
 import ReadingSkeleton from "./common/ReadingSkeleton";
@@ -35,7 +35,8 @@ export default function SectionPage() {
 function SectionContent() {
   const { id, bookSlug } = useParams();
   const { editor } = useAccount();
-  const { toc, refresh } = useOutletContext();
+  const { toc, refresh, book } = useOutletContext();
+  const lang = langAttr(book?.language);
   const [editorReady, setEditorReady] = useState(false);
   const [draft, setDraft] = useState(null),
     [revisions, setRevisions] = useState([]),
@@ -141,7 +142,7 @@ function SectionContent() {
     <article className="animate-in fade-in-0 duration-300">
       {(chapter || trail.length > 0) && (
         <nav aria-label="Breadcrumb" className="mb-5">
-          <ol className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
+          <ol lang={lang} className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
             {chapter && (
               <li className="font-medium text-foreground/70">
                 {chapter.number ? `${chapter.number}. ` : ""}
@@ -169,7 +170,7 @@ function SectionContent() {
             § {section.numbering}
           </p>
         )}
-        <h1 className="font-serif text-[2.1rem] font-medium leading-[1.12] tracking-[-0.015em] text-balance sm:text-[2.75rem]">
+        <h1 lang={lang} className="font-serif text-[2.1rem] font-medium leading-[1.12] tracking-[-0.015em] text-balance sm:text-[2.75rem]">
           {section.title}
         </h1>
 
@@ -267,7 +268,7 @@ function SectionContent() {
           }
         />
       ) : (
-        <div className="section-content reading">
+        <div lang={lang} className="section-content reading">
           {blocks.map((block) => (
             <Block key={block.id} block={block} />
           ))}
@@ -279,7 +280,7 @@ function SectionContent() {
           <h2 id="in-this-section" className="mb-3 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             In this section
           </h2>
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul lang={lang} className="divide-y rounded-lg border bg-card">
             {children.map((c) => (
               <li key={c.id}>
                 <Link
@@ -298,7 +299,7 @@ function SectionContent() {
         </nav>
       )}
       <Annotations id={id} />
-      <SectionNavigation id={id} slug={bookSlug} toc={toc} />
+      <SectionNavigation id={id} slug={bookSlug} toc={toc} lang={lang} />
     </article>
   );
 }
