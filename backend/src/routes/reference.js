@@ -3,13 +3,34 @@ import { pool, resolveBookId } from "../db.js";
 
 export const router = Router();
 
+const regexEscape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const likeEscape = (s) => s.replace(/[\\%_]/g, "\\$&");
+
+// A book's glossary a page at a time - a dictionary has up to 10,000 terms
+// (870 KB at once). q filters on the term and its meaning; the term itself,
+// then terms starting with q, come first, then the rest alphabetically.
+// Returns the page, the book's total, and how many match q.
 router.get("/books/:slug/glossary", resolveBookId, async (req, res, next) => {
   try {
-    const { rows } = await pool.query(
-      "select term, expansion from glossary_terms where book_id = $1 order by term",
-      [req.bookId],
-    );
-    res.json({ terms: rows });
+    const q = String(req.query.q ?? "").normalize("NFC").trim().toLocaleLowerCase().slice(0, 100);
+    const limit = Math.min(500, Math.max(1, Number.parseInt(req.query.limit, 10) || 100));
+    const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
+    const like = `%${likeEscape(q)}%`;
+    const where = "book_id = $1 and ($2 = '' or lower(term) like $3 or lower(expansion) like $3)";
+    const [{ rows: terms }, { rows: [counts] }] = await Promise.all([
+      pool.query(
+        `select term, expansion from glossary_terms where ${where}
+          order by lower(term) = $2 desc, lower(term) like $4 || '%' desc, term, id
+          limit $5 offset $6`,
+        [req.bookId, q, like, likeEscape(q), limit, offset],
+      ),
+      pool.query(
+        `select count(*)::int total, count(*) filter (where $2 = '' or lower(term) like $3 or lower(expansion) like $3)::int matched
+           from glossary_terms where book_id = $1`,
+        [req.bookId, q, like],
+      ),
+    ]);
+    res.json({ terms, total: counts.total, matched: counts.matched, offset, limit });
   } catch (err) {
     next(err);
   }
@@ -31,8 +52,6 @@ router.get("/books/:slug/symbols", resolveBookId, async (req, res, next) => {
 // Devanagari danda included. (Postgres' word classes split Devanagari
 // words at their vowel signs, so word boundaries are spelled out.)
 const SEP = String.raw`[[:space:].,;:()\[\]/"'?!।॥–—-]`;
-const regexEscape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const likeEscape = (s) => s.replace(/[\\%_]/g, "\\$&");
 
 // Word lookup across every dictionary and glossary in the library: Bodo,
 // English or Hindi in, whichever way the book goes (English -> Bodo

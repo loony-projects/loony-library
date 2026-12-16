@@ -521,6 +521,15 @@ test("API integration in isolated schema", async () => {
     assert.equal((await call("GET", "/lookup?q=a&limit=2")).data.results.length, 2);
     assert.deepEqual((await call("GET", "/lookup")).data.sources.map((x) => [x.slug, x.terms]), [[slug, 6]]);
     assert.equal((await call("GET", `/books/${slug}/toc`)).data.glossary_count, 6);
+    // A book's glossary comes a page at a time, filtered on the server: the
+    // term itself first, then terms starting with the filter.
+    const g1 = (await call("GET", `/books/${slug}/glossary?limit=2`)).data;
+    assert.deepEqual([g1.total, g1.matched, g1.terms.length], [6, 6, 2]);
+    const g2 = (await call("GET", `/books/${slug}/glossary?limit=2&offset=2`)).data;
+    assert.equal(new Set([...g1.terms, ...g2.terms].map((t) => t.term)).size, 4, "pages don't overlap");
+    const gf = (await call("GET", `/books/${slug}/glossary?q=FOREST`)).data;
+    assert.deepEqual([gf.matched, gf.terms.map((t) => t.term)], [4, ["forest", "forestry", "deforestation", "अरन्य"]]);
+    assert.equal((await call("GET", `/books/${slug}/glossary?q=${encodeURIComponent("%")}`)).data.terms[0].term, "100%");
 
     // Covers: a designed cover is saved with its design, under a name that
     // changes with its bytes. Into a throwaway disk store, never the real one.

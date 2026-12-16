@@ -150,7 +150,9 @@ export const api = {
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
     return get(`/api/books/${slug}/search?${params}`);
   },
-  glossary: (slug) => get(`/api/books/${slug}/glossary`),
+  // A page of a book's glossary: { terms, total, matched }, filtered by q.
+  glossary: (slug, { q = "", offset = 0, limit = 100 } = {}) =>
+    get(`/api/books/${slug}/glossary?${new URLSearchParams({ q, offset, limit })}`),
   // Every dictionary and glossary: { q, results } for a word, { sources } without one.
   lookup: (q, limit) => get(`/api/lookup?${new URLSearchParams(q ? { q, ...(limit ? { limit } : {}) } : {})}`),
   importReport: (slug) => get(`/api/books/${slug}/import-report`),

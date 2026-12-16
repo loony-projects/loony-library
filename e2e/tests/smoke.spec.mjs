@@ -339,6 +339,38 @@ test("word lookup: a word finds its meaning in any glossary, and opens that glos
   }
 });
 
+test("glossary: a page of terms at a time, filtered on the server", async ({ page }) => {
+  const pg = (await import("pg")).default;
+  const { DATABASE_URL, SCHEMA } = await import("../env.mjs");
+  const db = new pg.Client({ connectionString: DATABASE_URL, options: `-c search_path=${SCHEMA}` });
+  await db.connect();
+  const {
+    rows: [{ id }],
+  } = await db.query("select id from books where slug = 'e2e-test-book'");
+  await db.query(
+    "insert into glossary_terms (book_id, term, expansion) select $1, 'term ' || lpad(n::text, 3, '0'), 'meaning ' || n from generate_series(1, 120) n",
+    [id],
+  );
+  try {
+    await page.goto("/e2e-test-book/glossary");
+    const terms = page.locator("dl dt");
+    await expect(terms).toHaveCount(100);
+    await expect(page.getByText("100 of 120 shown")).toBeVisible();
+    await page.getByRole("button", { name: "Show 20 more" }).click();
+    await expect(terms).toHaveCount(120);
+    await expect(page.getByRole("button", { name: /more/ })).toHaveCount(0);
+
+    await page.getByLabel(/^Filter/).fill("term 11");
+    await expect(page).toHaveURL(/glossary\?q=term\+11/);
+    await expect(terms).toHaveCount(10); // term 110 to term 119
+    await expect(terms.first()).toHaveText("term 110");
+    await expect(page.getByText("10 of 120 terms match.")).toBeVisible();
+  } finally {
+    await db.query("delete from glossary_terms where book_id = $1", [id]);
+    await db.end();
+  }
+});
+
 test("the library page doesn't download the reading page's code; a section does", async ({ page }) => {
   const scripts = [];
   page.on("request", (r) => r.resourceType() === "script" && scripts.push(r.url()));
