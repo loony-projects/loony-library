@@ -1,8 +1,12 @@
 import AccountMenu, { useAccount } from "./Account";
 import { ReadingSettings, ThemeToggle } from "./Preferences";
-import BookDetails from "./BookDetails";
-import OutlineEditor from "./OutlineEditor";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { lazyPart } from "@/lib/lazy";
+
+// Opened from the header or by editors: downloaded the first time.
+const BookDetails = lazyPart(() => import("./BookDetails"));
+const OutlineEditor = lazyPart(() => import("./OutlineEditor"));
+const NewItemDialog = lazyPart(() => import("./NewItemDialog"));
 import {
   Link,
   Outlet,
@@ -14,7 +18,6 @@ import { ArrowLeft, BookText, HeartPulse, Info, Languages, ListTree, Menu, Plus 
 import { api } from "../api";
 import TocTree from "./TocTree";
 import SearchBox from "./SearchBox";
-import NewItemDialog from "./NewItemDialog";
 import BookCover from "./library/BookCover";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -208,6 +211,10 @@ export default function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
+  // Panels stay mounted once opened, so they can animate closed.
+  const [opened, setOpened] = useState({ details: false, outline: false });
+  if ((detailsOpen && !opened.details) || (outlineOpen && !opened.outline))
+    setOpened({ details: opened.details || detailsOpen, outline: opened.outline || outlineOpen });
   const widthRef = useRef(sidebarWidth);
   const draggingRef = useRef(false);
 
@@ -526,10 +533,11 @@ export default function Layout() {
           <BookSidebar {...sidebarProps} onNavigate={() => setDrawerOpen(false)} />
         </SheetContent>
       </Sheet>
-      {book && (
+      <Suspense fallback={null}>
+      {book && opened.details && (
         <BookDetails book={book} refresh={refresh} open={detailsOpen} onOpenChange={setDetailsOpen} />
       )}
-      {editor && toc && (
+      {editor && toc && opened.outline && (
         <OutlineEditor toc={toc} refresh={refresh} open={outlineOpen} onOpenChange={setOutlineOpen} />
       )}
       {creating && (
@@ -544,6 +552,7 @@ export default function Layout() {
           onCancel={() => setCreating(null)}
         />
       )}
+      </Suspense>
     </div>
   );
 }

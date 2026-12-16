@@ -338,3 +338,17 @@ test("word lookup: a word finds its meaning in any glossary, and opens that glos
     await db.end();
   }
 });
+
+test("the library page doesn't download the reading page's code; a section does", async ({ page }) => {
+  const scripts = [];
+  page.on("request", (r) => r.resourceType() === "script" && scripts.push(r.url()));
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: new RegExp(BOOK) }).first()).toBeVisible();
+  expect(scripts.some((u) => /\/(SectionPage|Blocks)-/.test(u))).toBe(false);
+
+  await page.goto("/e2e-test-book");
+  await page.getByRole("link", { name: "Start reading" }).click();
+  await expect(page).toHaveURL(/\/sections\//);
+  await expect(page.locator(".section-content")).toBeVisible();
+  expect(scripts.some((u) => /\/SectionPage-/.test(u))).toBe(true);
+});

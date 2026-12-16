@@ -1,6 +1,11 @@
 import { useAccount } from "./Account";
 import { Annotations, SectionNavigation } from "./ReadingTools";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { lazyPart } from "@/lib/lazy";
+
+// Editors only: downloaded when an editor starts editing or reviewing.
+const MarkdownEditor = lazyPart(() => import("./MarkdownEditor"));
+const PublishDialog = lazyPart(() => import("./PublishDialog"));
 import {
   Link,
   useLocation,
@@ -19,13 +24,11 @@ import { OnThisPageAside, OnThisPageMenu } from "./OnThisPage";
 import { subheadingsOf } from "@/lib/headings";
 import { highlightTerms, holdInView } from "@/lib/jump";
 import { partOfChapter, sectionsInOrder } from "@/lib/toc";
-import MarkdownEditor from "./MarkdownEditor";
 import useReadingPlace from "./useReadingPlace";
 import BlockLink from "./BlockLink";
 import ReadingProgress from "./ReadingProgress";
 import SelectionLookup from "./SelectionLookup";
 import SearchBox from "./SearchBox";
-import PublishDialog from "./PublishDialog";
 import ReadingSkeleton from "./common/ReadingSkeleton";
 import { EmptyState, ErrorState } from "./common/States";
 import { Badge } from "@/components/ui/badge";
@@ -349,7 +352,8 @@ function SectionContent() {
         )}
       </header>
 
-      {editor && editorReady && (
+      {editor && editorReady && reviewing && (
+        <Suspense fallback={null}>
         <PublishDialog
           open={reviewing}
           onOpenChange={setReviewing}
@@ -360,6 +364,7 @@ function SectionContent() {
           onPublish={publish}
           onDiscard={discard}
         />
+        </Suspense>
       )}
       {isIndex && blocks.length > 0 && !editing && (
         <div className="no-print mb-8 grid gap-3 rounded-xl border bg-card p-4 sm:p-5">
@@ -371,6 +376,7 @@ function SectionContent() {
         </div>
       )}
       {editing && editor && editorReady ? (
+        <Suspense fallback={<ReadingSkeleton />}>
         <MarkdownEditor
           title={
             section.numbering
@@ -381,6 +387,7 @@ function SectionContent() {
           onSave={handleSave}
           onCancel={() => setEditing(false)}
         />
+        </Suspense>
       ) : blocks.length === 0 ? (
         <EmptyState
           className="section-content rounded-xl border border-dashed py-12"

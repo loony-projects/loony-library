@@ -1,10 +1,9 @@
 import { useAccount } from "./Account";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FilePenLine, LayoutGrid, List, Plus, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { api } from "../api";
 import { formatLanguage, plural } from "@/lib/format";
-import BookWizard from "./BookWizard";
 import Navbar from "./common/Navbar";
 import Pagination from "./common/Pagination";
 import { EmptyState, ErrorState } from "./common/States";
@@ -21,6 +20,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
+import { lazyPart } from "@/lib/lazy";
+
+// Editors only: the new-book wizard downloads when opened.
+const BookWizard = lazyPart(() => import("./BookWizard"));
 
 const PAGE_SIZE = 24;
 const VIEW_KEY = "loony-library-view";
@@ -575,10 +579,12 @@ export default function Library() {
       )}
 
       {creating && (
+        <Suspense fallback={null}>
         <BookWizard
           onFinish={handleFinishWizard}
           onCancel={() => setCreating(false)}
         />
+        </Suspense>
       )}
     </div>
   );
